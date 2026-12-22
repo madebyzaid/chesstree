@@ -1,0 +1,344 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Settings } from 'lucide-react';
+import defaultPgn from './parser/__fixtures__/user-repertoire.pgn?raw';
+import { parsePgn } from './parser/pgnParser';
+import { serializePgn } from './parser/pgnSerializer';
+import { mergeCommentWithNote, parseComment, setPrimaryNag } from './parser/annotations';
+import type { AppSettings, MoveNode, NagCode, RepertoireGame } from './types/chess';
+import {
+  buildVisualTree,
+  getAncestorVisualIds,
+  getDefaultCollapsedIds,
+} from './tree/buildVisualTree';
+import { layoutTree } from './tree/layoutTree';
+import { TreeCanvas, type ContextMovePayload, type HoverMovePayload } from './components/TreeCanvas';
+import { BoardPanel } from './components/BoardPanel';
+import { HoverPreview } from './components/HoverPreview';
+import { ContextMenu } from './components/ContextMenu';
+import { SettingsDrawer } from './components/SettingsDrawer';
+import { loadSavedPgn, loadSettings, savePgn, saveSettings } from './utils/storage';
+
+function loadInitialGame(): RepertoireGame {
+  const saved = loadSavedPgn();
+  if (saved && saved.trim()) {
+    const parsed = parsePgn(saved);
+    if (parsed.totalMoves > 0 || parsed.root.comment) {
+      return parsed;
+    }
+  }
+  return parsePgn(defaultPgn);
+}
+
+export function App() {
+  const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
+  const [initial] = useState(() => {
+    const loaded = loadInitialGame();
+    return { game: loaded, collapsed: getDefaultCollapsedIds(loaded) };
+  });
+  const [game, setGame] = useState<RepertoireGame>(initial.game);
+  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(initial.collapsed);
+  const [selectedMoveId, setSelectedMoveId] = useState<string>(initial.game.root.id);
+  const [revision, setRevision] = useState(0);
+
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [hoverMove, setHoverMove] = useState<HoverMovePayload | null>(null);
+  const [contextMenu, setContextMenu] = useState<ContextMovePayload | null>(null);
+  const [fitTrigger, setFitTrigger] = useState(0);
+
+  // Sync theme attribute on document root.
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', settings.theme);
+  }, [settings.theme]);
+
+  // Autosave settings.
+  useEffect(() => {
+    saveSettings(settings);
+  }, [settings]);
+
+  // Rebuild visual tree whenever game, annotations revision, or collapse state changes.
+  const visualTree = useMemo(
+    () => buildVisualTree(game, collapsedIds),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [game, collapsedIds, revision],
+  );
+
+  const layoutResult = useMemo(
+    () => layoutTree(visualTree.root, settings.layout),
+    [visualTree.root, settings.layout],
+  );
+
+  const selectedMove: MoveNode =
+    game.nodesById.get(selectedMoveId) ?? game.root;
+
+  // Highlight active path from root to selected move (moves, visual nodes, and edges).
+  const { activeMoveIds, activeVisualIds, activeEdgeIds } = useMemo(() => {
+    const mIds = new Set<string>();
+    const vIds = new Set<string>();
+    const eIds = new Set<string>();
+
+    let curr: MoveNode | undefined = selectedMove;
+    while (curr) {
+      mIds.add(curr.id);
+      const vId = visualTree.moveIdToVisualId.get(curr.id);
+      if (vId) vIds.add(vId);
+      if (!curr.parentId) break;
+      const parent = game.nodesById.get(curr.parentId);
+      if (!parent) break;
+      const parentVId = visualTree.moveIdToVisualId.get(parent.id);
+      if (vId && parentVId && vId !== parentVId) {
+        eIds.add(`e:${parentVId}->${vId}`);
+      }
+      curr = parent;
+    }
+
+    return { activeMoveIds: mIds, activeVisualIds: vIds, activeEdgeIds: eIds };
+  }, [selectedMove, game.nodesById, visualTree.moveIdToVisualId]);
+
+  const revealMove = useCallback(
+    (moveId: string) => {
+      const targetVisualId = visualTree.moveIdToVisualId.get(moveId);
+      if (!targetVisualId) return;
+      const ancestors = getAncestorVisualIds(visualTree.visualById, targetVisualId);
+      setCollapsedIds((prev) => {
+        let changed = false;
+        const next = new Set(prev);
+        for (const id of ancestors) {
+          if (next.delete(id)) changed = true;
+        }
+        return changed ? next : prev;
+      });
+    },
+    [visualTree.moveIdToVisualId, visualTree.visualById],
+  );
+
+  const handleSelectMove = useCallback(
+    (moveId: string) => {
+      setSelectedMoveId(moveId);
+      setContextMenu(null);
+      revealMove(moveId);
+    },
+    [revealMove],
+  );
+
+  const handleToggleCollapse = useCallback((visualId: string) => {
+    setHoverMove(null);
+    setCollapsedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(visualId)) {
+        next.delete(visualId);
+      } else {
+        next.add(visualId);
+      }
+      return next;
+    });
+  }, []);
+
+  const handleImportPgn = useCallback((pgn: string) => {
+    const parsed = parsePgn(pgn);
+    setGame(parsed);
+    setCollapsedIds(getDefaultCollapsedIds(parsed));
+    setSelectedMoveId(parsed.root.id);
+    setHoverMove(null);
+    setContextMenu(null);
+    setRevision((r) => r + 1);
+    savePgn(serializePgn(parsed));
+    window.setTimeout(() => setFitTrigger((t) => t + 1), 30);
+  }, []);
+
+  const handleExportPgn = useCallback(() => {
+    return serializePgn(game);
+  }, [game]);
+
+  const handleSetNag = useCallback(
+    (moveId: string, nag: NagCode | null) => {
+      const target = game.nodesById.get(moveId);
+      if (!target || target.ply === 0) return;
+      target.nags = setPrimaryNag(target.nags, nag);
+      setRevision((r) => r + 1);
+      savePgn(serializePgn(game));
+    },
+    [game],
+  );
+
+  const handleSetNote = useCallback(
+    (moveId: string, note: string) => {
+      const target = game.nodesById.get(moveId);
+      if (!target) return;
+      const merged = mergeCommentWithNote(target.comment, note);
+      target.comment = merged;
+      const parsed = parseComment(merged);
+      target.note = parsed.note;
+      target.eval = parsed.eval;
+      setRevision((r) => r + 1);
+      savePgn(serializePgn(game));
+    },
+    [game],
+  );
+
+  const handleChangeSettings = useCallback((next: AppSettings) => {
+    setSettings(next);
+  }, []);
+
+  // Keyboard shortcuts: arrow keys walk the tree (orientation-aware), F fits to screen.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isEditing =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable);
+
+      if (e.key === 'Escape') {
+        if (contextMenu) setContextMenu(null);
+        else if (drawerOpen) setDrawerOpen(false);
+        return;
+      }
+
+      if (isEditing) return;
+
+      if (e.key === 'f' || e.key === 'F' || e.key === '0') {
+        e.preventDefault();
+        setFitTrigger((t) => t + 1);
+        return;
+      }
+
+      const isH = settings.layout === 'horizontal';
+      const forwardKey = isH ? 'ArrowRight' : 'ArrowDown';
+      const backKey = isH ? 'ArrowLeft' : 'ArrowUp';
+      const nextSibKey = isH ? 'ArrowDown' : 'ArrowRight';
+      const prevSibKey = isH ? 'ArrowUp' : 'ArrowLeft';
+
+      if (e.key === forwardKey) {
+        if (selectedMove.children.length === 0) return;
+        e.preventDefault();
+        const nextChild = selectedMove.children[0];
+        const currVId = visualTree.moveIdToVisualId.get(selectedMove.id);
+        if (currVId && collapsedIds.has(currVId)) {
+          setCollapsedIds((prev) => {
+            const next = new Set(prev);
+            next.delete(currVId);
+            return next;
+          });
+        }
+        setSelectedMoveId(nextChild.id);
+        return;
+      }
+
+      if (e.key === backKey) {
+        if (!selectedMove.parentId) return;
+        e.preventDefault();
+        setSelectedMoveId(selectedMove.parentId);
+        return;
+      }
+
+      if (e.key === nextSibKey || e.key === prevSibKey) {
+        const delta = e.key === nextSibKey ? 1 : -1;
+
+        const tryStepSibling = (node: MoveNode): boolean => {
+          if (!node.parentId) return false;
+          const parent = game.nodesById.get(node.parentId);
+          if (!parent || parent.children.length < 2) return false;
+          const idx = parent.children.findIndex((c) => c.id === node.id);
+          const targetIdx = idx + delta;
+          if (targetIdx < 0 || targetIdx >= parent.children.length) return false;
+          e.preventDefault();
+          const sib = parent.children[targetIdx];
+          setSelectedMoveId(sib.id);
+          revealMove(sib.id);
+          return true;
+        };
+
+        if (!tryStepSibling(selectedMove)) {
+          // If inside a grouped forced sequence, step from the branch's first move.
+          const vId = visualTree.moveIdToVisualId.get(selectedMove.id);
+          const vNode = vId ? visualTree.visualById.get(vId) : undefined;
+          if (vNode && !vNode.isRoot && vNode.moves[0].id !== selectedMove.id) {
+            tryStepSibling(vNode.moves[0]);
+          }
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    selectedMove,
+    settings.layout,
+    game.nodesById,
+    visualTree,
+    collapsedIds,
+    contextMenu,
+    drawerOpen,
+    revealMove,
+  ]);
+
+  const contextMove = contextMenu
+    ? game.nodesById.get(contextMenu.moveId) ?? null
+    : null;
+
+  return (
+    <div className="app-shell">
+      <main className="canvas-stage">
+        <TreeCanvas
+          layoutResult={layoutResult}
+          orientation={settings.layout}
+          selectedMoveId={selectedMove.id}
+          activeVisualIds={activeVisualIds}
+          activeMoveIds={activeMoveIds}
+          activeEdgeIds={activeEdgeIds}
+          fitTrigger={fitTrigger}
+          onSelectMove={handleSelectMove}
+          onToggleCollapse={handleToggleCollapse}
+          onHoverMove={setHoverMove}
+          onContextMove={setContextMenu}
+        />
+
+        <button
+          type="button"
+          className="settings-trigger"
+          onClick={() => setDrawerOpen(true)}
+          aria-label="Open settings"
+          title="Settings"
+        >
+          <Settings size={18} strokeWidth={1.9} />
+        </button>
+      </main>
+
+      <BoardPanel
+        move={selectedMove}
+        boardOrientation={settings.boardOrientation}
+        theme={settings.theme}
+      />
+
+      <HoverPreview
+        hover={contextMenu ? null : hoverMove}
+        boardOrientation={settings.boardOrientation}
+        theme={settings.theme}
+      />
+
+      {contextMove && contextMenu && contextMove.ply > 0 && (
+        <ContextMenu
+          move={contextMove}
+          clientX={contextMenu.clientX}
+          clientY={contextMenu.clientY}
+          onSetNag={handleSetNag}
+          onSetNote={handleSetNote}
+          onClose={() => setContextMenu(null)}
+        />
+      )}
+
+      <SettingsDrawer
+        open={drawerOpen}
+        settings={settings}
+        parseWarnings={game.warnings}
+        onClose={() => setDrawerOpen(false)}
+        onChangeSettings={handleChangeSettings}
+        onImportPgn={handleImportPgn}
+        onExportPgn={handleExportPgn}
+      />
+    </div>
+  );
+}
+
+export default App;
