@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Settings } from 'lucide-react';
-import defaultPgn from './parser/__fixtures__/user-repertoire.pgn?raw';
 import { parsePgn } from './parser/pgnParser';
 import { serializePgn } from './parser/pgnSerializer';
 import { mergeCommentWithNote, parseComment, setPrimaryNag } from './parser/annotations';
@@ -26,7 +25,7 @@ function loadInitialGame(): RepertoireGame {
       return parsed;
     }
   }
-  return parsePgn(defaultPgn);
+  return parsePgn('');
 }
 
 export function App() {
