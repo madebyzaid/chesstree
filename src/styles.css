@@ -910,3 +910,6 @@ input {
 .board-nag.nag-badge--blunder { background: #e03131; }
 .collapse-toggle--horizontal.is-collapsed { right: auto; left: calc(100% - 12px); transform: translateY(-50%); }
 .collapse-toggle--horizontal.is-collapsed, .collapse-count { width: max-content; white-space: nowrap; }
+.tree-tools .settings-trigger + .settings-trigger + .settings-trigger { left: 154px; }
+.promo-picker { display: flex; align-items: center; gap: 8px; padding: 8px 0; font-size: 13px; }
+.promo-picker button { padding: 6px 12px; border-radius: 6px; border: 1px solid var(--accent-ring); background: var(--accent-soft); color: var(--accent); cursor: pointer; }

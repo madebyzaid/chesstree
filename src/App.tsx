@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronsDownUp, ChevronsUpDown, Settings, Undo2 } from 'lucide-react';
+import { ChevronsDownUp, ChevronsUpDown, Redo2, Settings, Undo2 } from 'lucide-react';
 import { parsePgn } from './parser/pgnParser';
 import { serializePgn } from './parser/pgnSerializer';
 import { mergeCommentWithNote, parseComment, setPrimaryNag } from './parser/annotations';
@@ -9,7 +9,7 @@ import {
   getAncestorVisualIds,
   getDefaultCollapsedIds,
 } from './tree/buildVisualTree';
-import { editTree, type EditKind } from './tree/editTree';
+import { addMove, editTree, type EditKind } from './tree/editTree';
 import { layoutTree } from './tree/layoutTree';
 import { TreeCanvas, type ContextMovePayload, type HoverMovePayload } from './components/TreeCanvas';
 import { BoardPanel } from './components/BoardPanel';
@@ -40,6 +40,7 @@ export function App() {
   const [selectedMoveId, setSelectedMoveId] = useState<string>(initial.game.root.id);
   const [revision, setRevision] = useState(0);
   const [history, setHistory] = useState<RepertoireGame[]>([]);
+  const [future, setFuture] = useState<RepertoireGame[]>([]);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [hoverMove, setHoverMove] = useState<HoverMovePayload | null>(null);
@@ -145,6 +146,7 @@ export function App() {
     }
     setGame(parsed);
     setHistory([]);
+    setFuture([]);
     setCollapsedIds(getDefaultCollapsedIds(parsed));
     setSelectedMoveId(parsed.root.id);
     setHoverMove(null);
@@ -161,6 +163,7 @@ export function App() {
 
   const remember = useCallback((snapshot: RepertoireGame) => {
     setHistory((h) => [...h.slice(-49), snapshot]);
+    setFuture([]);
   }, []);
 
   const handleSetNag = useCallback(
@@ -207,13 +210,52 @@ export function App() {
     [game, selectedMoveId, remember],
   );
 
-  const handleUndo = () => {
-    const previous = history[history.length - 1];
-    if (!previous) return;
-    setHistory((h) => h.slice(0, -1));
-    setGame(previous);
+  // Undo and redo swap the current tree with a saved copy.
+  const stepHistory = useCallback((direction: 'undo' | 'redo') => {
+    const [from, setFrom, setTo] = direction === 'undo'
+      ? [history, setHistory, setFuture] as const
+      : [future, setFuture, setHistory] as const;
+    const next = from[from.length - 1];
+    if (!next) return;
+    const current = structuredClone(game);
+    setFrom((list) => list.slice(0, -1));
+    setTo((list) => [...list, current]);
+    setGame(next);
     setContextMenu(null);
-    savePgn(serializePgn(previous));
+    savePgn(serializePgn(next));
+  }, [game, history, future]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+      const typing = (e.target as HTMLElement).tagName === 'TEXTAREA' || (e.target as HTMLElement).tagName === 'INPUT';
+      if (typing || !(e.ctrlKey || e.metaKey) || (key !== 'z' && key !== 'y')) return;
+      e.preventDefault();
+      stepHistory(key === 'y' || e.shiftKey ? 'redo' : 'undo');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [stepHistory]);
+
+  const handlePlay = (from: string, to: string, promotion?: string) => {
+    const snapshot = structuredClone(game);
+    const result = addMove(game, selectedMove.id, from, to, promotion);
+    if (!result) return false;
+    if (result.added) {
+      remember(snapshot);
+      setRevision((r) => r + 1);
+      savePgn(serializePgn(game));
+    }
+    // Open every box on the way to the new move
+    setCollapsedIds((prev) => {
+      const next = new Set(prev);
+      for (let n: MoveNode | undefined = result.node; n; n = game.nodesById.get(n.parentId ?? '')) {
+        next.delete(`v:${n.id}`);
+      }
+      return next;
+    });
+    setSelectedMoveId(result.node.id);
+    return true;
   };
 
   const anyCollapsed = [...visualTree.visualById.values()].some((n) => n.collapsed);
@@ -364,14 +406,19 @@ export function App() {
             title={anyCollapsed ? 'Expand all variations' : 'Collapse all variations'}>
             {anyCollapsed ? <ChevronsUpDown size={18} /> : <ChevronsDownUp size={18} />}
           </button>
-          <button type="button" className="settings-trigger" onClick={handleUndo}
+          <button type="button" className="settings-trigger" onClick={() => stepHistory('undo')}
             disabled={history.length === 0} title="Undo">
             <Undo2 size={18} />
+          </button>
+          <button type="button" className="settings-trigger" onClick={() => stepHistory('redo')}
+            disabled={future.length === 0} title="Redo">
+            <Redo2 size={18} />
           </button>
         </div>
       </main>
 
       <BoardPanel
+        onPlay={handlePlay}
         move={selectedMove}
         boardOrientation={settings.boardOrientation}
         theme={settings.theme}

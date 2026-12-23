@@ -1,3 +1,4 @@
+import { Chess } from 'chess.js';
 import type { MoveNode, RepertoireGame } from '../types/chess';
 
 export type EditKind = 'promote' | 'main' | 'delete';
@@ -33,4 +34,31 @@ export function editTree(game: RepertoireGame, moveId: string, kind: EditKind): 
     node = parent;
   }
   return changed;
+}
+
+/** Follows the move if it is already there, otherwise adds it as the last variation. */
+export function addMove(game: RepertoireGame, parentId: string, from: string, to: string, promotion?: string) {
+  const parent = game.nodesById.get(parentId)!;
+  const chess = new Chess(parent.fen);
+  let played;
+  try {
+    played = chess.move({ from, to, promotion });
+  } catch {
+    return null;
+  }
+  const uci = `${from}${to}${played.promotion ?? ''}`;
+  const existing = parent.children.find((c) => c.uci === uci);
+  if (existing) return { node: existing, added: false };
+
+  let i = game.nodesById.size;
+  while (game.nodesById.has(`u${i}`)) i++;
+  const node: MoveNode = {
+    id: `u${i}`, parentId, san: played.san, uci, fen: chess.fen(), ply: parent.ply + 1,
+    moveNumber: Number(parent.fen.split(' ')[5]) || 1, color: played.color,
+    nags: [], comment: '', note: '', eval: null, children: [],
+  };
+  parent.children.push(node);
+  game.nodesById.set(node.id, node);
+  game.totalMoves++;
+  return { node, added: true };
 }
