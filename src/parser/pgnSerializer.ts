@@ -14,6 +14,11 @@ function escapeHeaderValue(val: string): string {
   return val.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 }
 
+// PGN comments cannot contain braces
+function sanitizeComment(comment: string): string {
+  return comment.trim().replace(/\{/g, '(').replace(/\}/g, ')');
+}
+
 function formatMoveText(node: MoveNode, forceMoveNumber: boolean): string {
   const parts: string[] = [];
   if (node.color === 'w') {
@@ -29,7 +34,7 @@ function formatMoveText(node: MoveNode, forceMoveNumber: boolean): string {
   }
 
   if (node.comment.trim()) {
-    parts.push(`{${node.comment.trim()}}`);
+    parts.push(`{${sanitizeComment(node.comment)}}`);
   }
 
   return parts.join(' ');
@@ -85,7 +90,7 @@ export function serializePgn(game: RepertoireGame): string {
 
   const bodyParts: string[] = [];
   if (game.root.comment.trim()) {
-    bodyParts.push(`{${game.root.comment.trim()}}`);
+    bodyParts.push(`{${sanitizeComment(game.root.comment)}}`);
   }
 
   if (game.root.children.length > 0) {

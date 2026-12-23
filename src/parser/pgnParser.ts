@@ -103,6 +103,12 @@ export function tokenizeMovetext(text: string): Token[] {
       continue;
     }
 
+    // Stray closing brace: skip it, otherwise the scan never advances
+    if (ch === '}') {
+      i++;
+      continue;
+    }
+
     // Numeric NAG $N
     if (ch === '$') {
       let j = i + 1;
@@ -191,6 +197,34 @@ function normalizeCastling(san: string): string {
   return san;
 }
 
+// A header line that follows movetext (outside a {comment}) starts a new game.
+function splitGames(pgn: string): string[] {
+  const games: string[] = [];
+  let lines: string[] = [];
+  let hasMoves = false;
+  let inComment = false;
+
+  for (const line of pgn.replace(/\r\n?/g, '\n').split('\n')) {
+    const isHeader = !inComment && /^\s*\[[A-Za-z0-9_]+\s+"/.test(line);
+    if (isHeader && hasMoves) {
+      games.push(lines.join('\n'));
+      lines = [];
+      hasMoves = false;
+    }
+    lines.push(line);
+    if (isHeader || !line.trim()) continue;
+    hasMoves = true;
+    for (const c of line) {
+      if (inComment) inComment = c !== '}';
+      else if (c === '{') inComment = true;
+      else if (c === ';') break;
+    }
+  }
+
+  games.push(lines.join('\n'));
+  return games;
+}
+
 function getMoveNumberFromFen(fen: string): { moveNumber: number; turn: 'w' | 'b' } {
   const parts = fen.split(' ');
   const turn = parts[1] === 'b' ? 'b' : 'w';
@@ -220,7 +254,8 @@ function createNode(params: {
 
 function appendComment(node: MoveNode, rawComment: string): void {
   const trimmed = rawComment.trim();
-  if (!trimmed) return;
+  // Merged lines often repeat the same comment
+  if (!trimmed || node.comment.includes(trimmed)) return;
   node.comment = node.comment ? `${node.comment} ${trimmed}` : trimmed;
   const parsed = parseComment(node.comment);
   node.eval = parsed.eval;
@@ -235,7 +270,8 @@ function addNag(node: MoveNode, code: number): void {
 
 export function parsePgn(pgn: string): RepertoireGame {
   const warnings: string[] = [];
-  const { headers, headerOrder, body } = parseHeaders(pgn);
+  const [firstGame, ...otherGames] = splitGames(pgn);
+  const { headers, headerOrder, body } = parseHeaders(firstGame);
   const startFen =
     headers.SetUp === '1' && headers.FEN ? headers.FEN.trim() : STANDARD_START_FEN;
 
@@ -268,8 +304,22 @@ export function parsePgn(pgn: string): RepertoireGame {
   let totalMoves = 0;
   let result = headers.Result || '*';
 
-  const tokens = tokenizeMovetext(body);
+  let tokens = tokenizeMovetext(body);
+  const firstTokens = tokens;
   let cursor = 0;
+
+  // Later moves depend on the illegal one, so drop everything up to this line's ")"
+  function skipRestOfLine(): void {
+    let depth = 0;
+    for (; cursor < tokens.length; cursor++) {
+      const { type } = tokens[cursor];
+      if (type === 'lparen') depth++;
+      else if (type === 'rparen') {
+        if (depth === 0) return;
+        depth--;
+      }
+    }
+  }
 
   function parseSequence(parentStart: MoveNode, isVariation: boolean): void {
     let current = parentStart;
@@ -313,7 +363,7 @@ export function parsePgn(pgn: string): RepertoireGame {
       }
 
       if (tok.type === 'result') {
-        if (!isVariation) {
+        if (!isVariation && tokens === firstTokens) {
           result = tok.value;
         }
         cursor++;
@@ -342,7 +392,7 @@ export function parsePgn(pgn: string): RepertoireGame {
           warnings.push(
             `Illegal move "${tok.san}" at ply ${current.ply + 1} (${current.fen}).`,
           );
-          // Skip trailing NAGs/comments belonging to illegal move or keep going cleanly
+          skipRestOfLine();
           continue;
         }
 
@@ -372,6 +422,27 @@ export function parsePgn(pgn: string): RepertoireGame {
   }
 
   parseSequence(root, false);
+
+  // Merge the remaining games into the same tree
+  otherGames.forEach((text, index) => {
+    const game = parseHeaders(text);
+    let fen = STANDARD_START_FEN;
+    if (game.headers.SetUp === '1' && game.headers.FEN) {
+      try {
+        fen = new Chess(game.headers.FEN.trim()).fen();
+      } catch {
+        fen = '';
+      }
+    }
+    if (fen !== validStartFen) {
+      warnings.push(`Skipped game ${index + 2}: it starts from a different position.`);
+      return;
+    }
+    tokens = tokenizeMovetext(game.body);
+    cursor = 0;
+    // A stray ")" returns early, so keep going until the game is consumed
+    while (cursor < tokens.length) parseSequence(root, false);
+  });
 
   return {
     headers,

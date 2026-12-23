@@ -90,7 +90,7 @@ export function formatEval(ev: MoveEval): string {
  */
 export function mergeCommentWithNote(existingComment: string, newNote: string): string {
   const tags = existingComment.match(ANY_TAG_RE) ?? [];
-  const trimmedNote = newNote.trim();
+  const trimmedNote = newNote.replace(/\{/g, '(').replace(/\}/g, ')').trim();
   const parts = [...tags];
   if (trimmedNote) {
     parts.push(trimmedNote);

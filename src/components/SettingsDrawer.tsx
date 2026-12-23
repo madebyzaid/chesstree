@@ -18,7 +18,7 @@ interface SettingsDrawerProps {
   parseWarnings: string[];
   onClose: () => void;
   onChangeSettings: (next: AppSettings) => void;
-  onImportPgn: (pgn: string) => void;
+  onImportPgn: (pgn: string) => boolean;
   onExportPgn: () => string;
 }
 
@@ -38,7 +38,7 @@ export function SettingsDrawer({
   const handleLoadPaste = () => {
     const trimmed = pgnInput.trim();
     if (!trimmed) return;
-    onImportPgn(trimmed);
+    if (!onImportPgn(trimmed)) return;
     setPgnInput('');
     onClose();
   };
@@ -49,8 +49,7 @@ export function SettingsDrawer({
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string' && reader.result.trim()) {
-        onImportPgn(reader.result);
-        onClose();
+        if (onImportPgn(reader.result)) onClose();
       }
     };
     reader.readAsText(file);

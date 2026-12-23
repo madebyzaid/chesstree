@@ -134,6 +134,13 @@ export function App() {
 
   const handleImportPgn = useCallback((pgn: string) => {
     const parsed = parsePgn(pgn);
+    if (parsed.totalMoves === 0 && !parsed.root.comment) {
+      window.alert('No moves found in that PGN. Your repertoire is unchanged.');
+      return false;
+    }
+    if (game.totalMoves > 0 && !window.confirm('Replace your current repertoire?')) {
+      return false;
+    }
     setGame(parsed);
     setCollapsedIds(getDefaultCollapsedIds(parsed));
     setSelectedMoveId(parsed.root.id);
@@ -142,7 +149,8 @@ export function App() {
     setRevision((r) => r + 1);
     savePgn(serializePgn(parsed));
     window.setTimeout(() => setFitTrigger((t) => t + 1), 30);
-  }, []);
+    return true;
+  }, [game]);
 
   const handleExportPgn = useCallback(() => {
     return serializePgn(game);
