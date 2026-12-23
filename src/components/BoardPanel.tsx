@@ -3,6 +3,14 @@ import { Chessboard } from 'react-chessboard';
 import type { BoardOrientation, MoveNode, ThemeMode } from '../types/chess';
 import { formatEval, getPrimaryNag } from '../parser/annotations';
 import { MoveNotation } from './MoveNotation';
+import { GLYPHS, PIECES } from './enCroissantAssets';
+
+const STAUNTY = Object.fromEntries(
+  Object.entries(PIECES).map(([key, url]) => [
+    key,
+    () => <div style={{ width: '100%', height: '100%', background: `url("${url}") center / cover` }} />,
+  ]),
+);
 
 interface BoardPanelProps {
   move: MoveNode;
@@ -12,14 +20,14 @@ interface BoardPanelProps {
 
 const BOARD_COLORS = {
   light: {
-    lightSquare: '#ece8df',
-    darkSquare: '#9aa7b2',
-    highlight: 'rgba(56, 130, 200, 0.28)',
+    lightSquare: '#e9ecef',
+    darkSquare: '#868e96',
+    highlight: 'rgba(16, 152, 173, 0.45)',
   },
   dark: {
-    lightSquare: '#d8d4c8',
-    darkSquare: '#647380',
-    highlight: 'rgba(94, 179, 255, 0.30)',
+    lightSquare: '#e9ecef',
+    darkSquare: '#868e96',
+    highlight: 'rgba(16, 152, 173, 0.45)',
   },
 };
 
@@ -60,19 +68,22 @@ export function BoardPanel({ move, boardOrientation, theme }: BoardPanelProps) {
             allowDragging: false,
             allowDrawingArrows: false,
             showNotation: true,
+            pieces: STAUNTY,
+            lightSquareNotationStyle: { color: '#868e96' },
+            darkSquareNotationStyle: { color: '#e9ecef' },
             showAnimations: true,
             animationDurationInMs: 140,
             alphaNotationStyle: {
-              fontSize: '9px',
-              fontWeight: 600,
+              fontSize: '12px',
+              fontWeight: 700,
               lineHeight: 1,
-              opacity: 0.78,
+              opacity: 1,
             },
             numericNotationStyle: {
-              fontSize: '9px',
-              fontWeight: 600,
+              fontSize: '12px',
+              fontWeight: 700,
               lineHeight: 1,
-              opacity: 0.78,
+              opacity: 1,
             },
             lightSquareStyle: { backgroundColor: palette.lightSquare },
             darkSquareStyle: { backgroundColor: palette.darkSquare },
@@ -84,13 +95,15 @@ export function BoardPanel({ move, boardOrientation, theme }: BoardPanelProps) {
           }}
         />
         {nag && move.uci && (
-          <span
+          <svg
             className={`board-nag nag-badge--${nag.className}`}
-            style={{ left: `${column * 12.5 + 7}%`, top: `${row * 12.5 + 0.5}%` }}
+            style={{ left: `${column * 12.5 + 11.25}%`, top: `${row * 12.5 + 0.5}%` }}
+            viewBox="0 0 100 100"
+            role="img"
             aria-label={nag.label}
           >
-            {nag.symbol}
-          </span>
+            {GLYPHS[nag.symbol].map((d) => <path key={d} d={d} fill="#fff" />)}
+          </svg>
         )}
       </div>
 

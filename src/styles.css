@@ -900,10 +900,11 @@ input {
 .transpose-pop button { padding: 6px 10px; border-radius: 6px; border: 1px solid var(--accent-ring); background: var(--accent-soft); color: var(--accent); font: inherit; font-weight: 600; }
 
 .board-frame { position: relative; }
-.board-nag { position: absolute; z-index: 10; width: 5.4%; aspect-ratio: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 11px; font-weight: 800; pointer-events: none; box-shadow: 0 1px 3px rgba(0,0,0,0.45); }
-.board-nag.nag-badge--brilliant { background: #0ea5c6; color: #fff; }
-.board-nag.nag-badge--great { background: #16a672; color: #fff; }
-.board-nag.nag-badge--interesting { background: #84a81c; color: #fff; }
-.board-nag.nag-badge--dubious { background: #c89b0a; color: #fff; }
-.board-nag.nag-badge--mistake { background: #e8710a; color: #fff; }
-.board-nag.nag-badge--blunder { background: #e03131; color: #fff; }
+.board-frame { overflow: visible; }
+.board-nag { position: absolute; z-index: 10; width: 5%; height: 5%; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; filter: drop-shadow(0 1px 0 rgba(0,0,0,0.3)); }
+.board-nag.nag-badge--brilliant { background: #0c8599; }
+.board-nag.nag-badge--great { background: #099268; }
+.board-nag.nag-badge--interesting { background: #66a80f; }
+.board-nag.nag-badge--dubious { background: #f08c00; }
+.board-nag.nag-badge--mistake { background: #e8590c; }
+.board-nag.nag-badge--blunder { background: #e03131; }
