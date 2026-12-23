@@ -380,7 +380,6 @@ export function App() {
       <HoverPreview
         hover={contextMenu ? null : hoverMove}
         boardOrientation={settings.boardOrientation}
-        theme={settings.theme}
       />
 
       {contextMove && contextMenu && contextMove.ply > 0 && (

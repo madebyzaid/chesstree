@@ -908,3 +908,5 @@ input {
 .board-nag.nag-badge--dubious { background: #f08c00; }
 .board-nag.nag-badge--mistake { background: #e8590c; }
 .board-nag.nag-badge--blunder { background: #e03131; }
+.collapse-toggle--horizontal.is-collapsed { right: auto; left: calc(100% - 12px); transform: translateY(-50%); }
+.collapse-toggle--horizontal.is-collapsed, .collapse-count { width: max-content; white-space: nowrap; }

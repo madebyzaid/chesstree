@@ -3,14 +3,9 @@ import { Chessboard } from 'react-chessboard';
 import type { BoardOrientation, MoveNode, ThemeMode } from '../types/chess';
 import { formatEval, getPrimaryNag } from '../parser/annotations';
 import { MoveNotation } from './MoveNotation';
-import { GLYPHS, PIECES } from './enCroissantAssets';
+import { GLYPHS } from './enCroissantAssets';
+import { STAUNTY } from './boardTheme';
 
-const STAUNTY = Object.fromEntries(
-  Object.entries(PIECES).map(([key, url]) => [
-    key,
-    () => <div style={{ width: '100%', height: '100%', background: `url("${url}") center / cover` }} />,
-  ]),
-);
 
 interface BoardPanelProps {
   move: MoveNode;

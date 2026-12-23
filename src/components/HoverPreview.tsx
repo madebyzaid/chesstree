@@ -1,11 +1,11 @@
 import { Chessboard } from 'react-chessboard';
-import type { BoardOrientation, ThemeMode } from '../types/chess';
+import type { BoardOrientation } from '../types/chess';
 import type { HoverMovePayload } from './TreeCanvas';
+import { DARK_SQUARE, LIGHT_SQUARE, STAUNTY } from './boardTheme';
 
 interface HoverPreviewProps {
   hover: HoverMovePayload | null;
   boardOrientation: BoardOrientation;
-  theme: ThemeMode;
 }
 
 const PREVIEW_SIZE = 160;
@@ -15,7 +15,6 @@ const MARGIN = 12;
 export function HoverPreview({
   hover,
   boardOrientation,
-  theme,
 }: HoverPreviewProps) {
   if (!hover) return null;
 
@@ -33,9 +32,6 @@ export function HoverPreview({
   }
   left = Math.max(MARGIN, Math.min(vw - PREVIEW_SIZE - MARGIN, left));
   top = Math.max(MARGIN, Math.min(vh - PREVIEW_SIZE - MARGIN, top));
-
-  const lightSquare = theme === 'light' ? '#ece8df' : '#d8d4c8';
-  const darkSquare = theme === 'light' ? '#9aa7b2' : '#647380';
 
   return (
     <div
@@ -56,9 +52,10 @@ export function HoverPreview({
           allowDragging: false,
           allowDrawingArrows: false,
           showNotation: false,
+          pieces: STAUNTY,
           showAnimations: false,
-          lightSquareStyle: { backgroundColor: lightSquare },
-          darkSquareStyle: { backgroundColor: darkSquare },
+          lightSquareStyle: { backgroundColor: LIGHT_SQUARE },
+          darkSquareStyle: { backgroundColor: DARK_SQUARE },
           boardStyle: {
             borderRadius: '4px',
             overflow: 'hidden',
