@@ -897,3 +897,4 @@ input {
 .move-chip--blunder { color: #e03131; }
 .move-chip[class*='move-chip--'].is-selected { background: var(--accent-soft); color: inherit; box-shadow: inset 0 0 0 1px var(--accent); }
 .move-chip[class*='move-chip--'].is-selected .move-num { color: inherit; }
+.transpose-pop button { padding: 6px 10px; border-radius: 6px; border: 1px solid var(--accent-ring); background: var(--accent-soft); color: var(--accent); font: inherit; font-weight: 600; }
