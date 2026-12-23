@@ -1,4 +1,5 @@
 import type { MoveNode, RepertoireGame } from '../types/chess';
+import { findTranspositions, type Transposition } from './transpositions';
 
 export interface VisualNode {
   id: string;
@@ -15,6 +16,12 @@ export interface VisualNode {
   descendantMoveCount: number;
   /** Whether this node's children are currently hidden. */
   collapsed: boolean;
+  /** This box ends a line whose last comment is "pending". */
+  pending: boolean;
+  /** Pending lines below this box. */
+  pendingCount: number;
+  /** Transposition marker for each move, in the same order as moves. */
+  marks: (Transposition | undefined)[];
 }
 
 export interface VisualTreeResult {
@@ -72,6 +79,8 @@ export function buildVisualTree(
   const visualById = new Map<string, VisualNode>();
   const moveIdToVisualId = new Map<string, string>();
 
+  const transpositions = findTranspositions(game.root);
+
   function buildFromMove(
     startMove: MoveNode,
     parentVisualId: string,
@@ -106,7 +115,13 @@ export function buildVisualTree(
       }
     }
 
+    const pending = !hasChildren && /^[Pp]ending$/.test(tail.note.trim());
+    const pendingCount = children.reduce((s, c) => s + c.pendingCount + Number(c.pending), 0);
+
     const node: VisualNode = {
+      pending,
+      pendingCount,
+      marks: moves.map((m) => transpositions.get(m.id)),
       id,
       isRoot: false,
       moves,
@@ -134,6 +149,9 @@ export function buildVisualTree(
   }
 
   const root: VisualNode = {
+    pending: false,
+    marks: [],
+    pendingCount: rootChildren.reduce((s, c) => s + c.pendingCount + Number(c.pending), 0),
     id: rootId,
     isRoot: true,
     moves: [game.root],

@@ -27,6 +27,8 @@ export interface MoveNode {
   nags: number[];
   /** Raw comment string including [%eval] / [%cal] tags for lossless export. */
   comment: string;
+  /** Comment written before this move at the start of a variation. */
+  before?: string;
   /** Human-readable comment text with [%...] tags stripped. */
   note: string;
   /** Parsed [%eval ...] value if present. */

@@ -19,8 +19,10 @@ function sanitizeComment(comment: string): string {
   return comment.trim().replace(/\{/g, '(').replace(/\}/g, ')');
 }
 
-function formatMoveText(node: MoveNode, forceMoveNumber: boolean): string {
+function formatMoveText(node: MoveNode, forceMoveNumber: boolean, opens = false): string {
   const parts: string[] = [];
+  const before = node.before?.trim() ?? '';
+  if (before && opens) parts.push(`{${sanitizeComment(before)}}`);
   if (node.color === 'w') {
     parts.push(`${node.moveNumber}. ${node.san}`);
   } else if (forceMoveNumber) {
@@ -33,9 +35,9 @@ function formatMoveText(node: MoveNode, forceMoveNumber: boolean): string {
     parts.push(`$${nag}`);
   }
 
-  if (node.comment.trim()) {
-    parts.push(`{${sanitizeComment(node.comment)}}`);
-  }
+  // Outside the start of a variation, a leading comment has to follow its move
+  const comment = [opens ? '' : before, node.comment.trim()].filter(Boolean).join(' ');
+  if (comment) parts.push(`{${sanitizeComment(comment)}}`);
 
   return parts.join(' ');
 }
@@ -51,7 +53,7 @@ function serializeSequence(
   let force = forceFirst;
 
   while (current) {
-    chunks.push(formatMoveText(current, force));
+    chunks.push(formatMoveText(current, force, forceFirst && current === first && siblingsOfFirst.length === 0 && first.parentId !== null));
     for (const sib of sibs) {
       chunks.push(`(${serializeSequence(sib, [], true)})`);
     }

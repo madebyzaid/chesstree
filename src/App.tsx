@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Settings } from 'lucide-react';
+import { ChevronsDownUp, ChevronsUpDown, Redo2, Settings, Undo2 } from 'lucide-react';
 import { parsePgn } from './parser/pgnParser';
 import { serializePgn } from './parser/pgnSerializer';
 import { mergeCommentWithNote, parseComment, setPrimaryNag } from './parser/annotations';
@@ -9,6 +9,7 @@ import {
   getAncestorVisualIds,
   getDefaultCollapsedIds,
 } from './tree/buildVisualTree';
+import { addMove, editTree, type EditKind } from './tree/editTree';
 import { layoutTree } from './tree/layoutTree';
 import { TreeCanvas, type ContextMovePayload, type HoverMovePayload } from './components/TreeCanvas';
 import { BoardPanel } from './components/BoardPanel';
@@ -38,6 +39,8 @@ export function App() {
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(initial.collapsed);
   const [selectedMoveId, setSelectedMoveId] = useState<string>(initial.game.root.id);
   const [revision, setRevision] = useState(0);
+  const [history, setHistory] = useState<RepertoireGame[]>([]);
+  const [future, setFuture] = useState<RepertoireGame[]>([]);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [hoverMove, setHoverMove] = useState<HoverMovePayload | null>(null);
@@ -142,6 +145,8 @@ export function App() {
       return false;
     }
     setGame(parsed);
+    setHistory([]);
+    setFuture([]);
     setCollapsedIds(getDefaultCollapsedIds(parsed));
     setSelectedMoveId(parsed.root.id);
     setHoverMove(null);
@@ -156,21 +161,28 @@ export function App() {
     return serializePgn(game);
   }, [game]);
 
+  const remember = useCallback((snapshot: RepertoireGame) => {
+    setHistory((h) => [...h.slice(-49), snapshot]);
+    setFuture([]);
+  }, []);
+
   const handleSetNag = useCallback(
     (moveId: string, nag: NagCode | null) => {
       const target = game.nodesById.get(moveId);
       if (!target || target.ply === 0) return;
+      remember(structuredClone(game));
       target.nags = setPrimaryNag(target.nags, nag);
       setRevision((r) => r + 1);
       savePgn(serializePgn(game));
     },
-    [game],
+    [game, remember],
   );
 
   const handleSetNote = useCallback(
     (moveId: string, note: string) => {
       const target = game.nodesById.get(moveId);
       if (!target) return;
+      remember(structuredClone(game));
       const merged = mergeCommentWithNote(target.comment, note);
       target.comment = merged;
       const parsed = parseComment(merged);
@@ -179,8 +191,87 @@ export function App() {
       setRevision((r) => r + 1);
       savePgn(serializePgn(game));
     },
-    [game],
+    [game, remember],
   );
+
+  const handleEdit = useCallback(
+    (moveId: string, kind: EditKind) => {
+      setContextMenu(null);
+      setHoverMove(null);
+      const snapshot = structuredClone(game);
+      if (!editTree(game, moveId, kind)) return;
+      remember(snapshot);
+      if (!game.nodesById.has(selectedMoveId)) {
+        setSelectedMoveId(snapshot.nodesById.get(moveId)!.parentId!);
+      }
+      setRevision((r) => r + 1);
+      savePgn(serializePgn(game));
+    },
+    [game, selectedMoveId, remember],
+  );
+
+  // Undo and redo swap the current tree with a saved copy.
+  const stepHistory = useCallback((direction: 'undo' | 'redo') => {
+    const [from, setFrom, setTo] = direction === 'undo'
+      ? [history, setHistory, setFuture] as const
+      : [future, setFuture, setHistory] as const;
+    const next = from[from.length - 1];
+    if (!next) return;
+    const current = structuredClone(game);
+    setFrom((list) => list.slice(0, -1));
+    setTo((list) => [...list, current]);
+    setGame(next);
+    setContextMenu(null);
+    savePgn(serializePgn(next));
+  }, [game, history, future]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+      const typing = (e.target as HTMLElement).tagName === 'TEXTAREA' || (e.target as HTMLElement).tagName === 'INPUT';
+      if (typing || !(e.ctrlKey || e.metaKey) || (key !== 'z' && key !== 'y')) return;
+      e.preventDefault();
+      stepHistory(key === 'y' || e.shiftKey ? 'redo' : 'undo');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [stepHistory]);
+
+  const handlePlay = (from: string, to: string, promotion?: string) => {
+    const snapshot = structuredClone(game);
+    const result = addMove(game, selectedMove.id, from, to, promotion);
+    if (!result) return false;
+    if (result.added) {
+      remember(snapshot);
+      setRevision((r) => r + 1);
+      savePgn(serializePgn(game));
+    }
+    // Open every box on the way to the new move
+    setCollapsedIds((prev) => {
+      const next = new Set(prev);
+      for (let n: MoveNode | undefined = result.node; n; n = game.nodesById.get(n.parentId ?? '')) {
+        next.delete(`v:${n.id}`);
+      }
+      return next;
+    });
+    setSelectedMoveId(result.node.id);
+    return true;
+  };
+
+  const anyCollapsed = [...visualTree.visualById.values()].some((n) => n.collapsed);
+
+  const toggleAll = () => {
+    const next = new Set<string>();
+    if (!anyCollapsed) {
+      const selected = visualTree.moveIdToVisualId.get(selectedMove.id)!;
+      const open = new Set(getAncestorVisualIds(visualTree.visualById, selected));
+      for (const n of visualTree.visualById.values()) {
+        if (!n.isRoot && n.hasChildren && !open.has(n.id)) next.add(n.id);
+      }
+    }
+    setCollapsedIds(next);
+    window.setTimeout(() => setFitTrigger((t) => t + 1), 30);
+  };
 
   const handleChangeSettings = useCallback((next: AppSettings) => {
     setSettings(next);
@@ -310,9 +401,24 @@ export function App() {
         >
           <Settings size={18} strokeWidth={1.9} />
         </button>
+        <div className="tree-tools">
+          <button type="button" className="settings-trigger" onClick={toggleAll}
+            title={anyCollapsed ? 'Expand all variations' : 'Collapse all variations'}>
+            {anyCollapsed ? <ChevronsUpDown size={18} /> : <ChevronsDownUp size={18} />}
+          </button>
+          <button type="button" className="settings-trigger" onClick={() => stepHistory('undo')}
+            disabled={history.length === 0} title="Undo">
+            <Undo2 size={18} />
+          </button>
+          <button type="button" className="settings-trigger" onClick={() => stepHistory('redo')}
+            disabled={future.length === 0} title="Redo">
+            <Redo2 size={18} />
+          </button>
+        </div>
       </main>
 
       <BoardPanel
+        onPlay={handlePlay}
         move={selectedMove}
         boardOrientation={settings.boardOrientation}
         theme={settings.theme}
@@ -321,7 +427,6 @@ export function App() {
       <HoverPreview
         hover={contextMenu ? null : hoverMove}
         boardOrientation={settings.boardOrientation}
-        theme={settings.theme}
       />
 
       {contextMove && contextMenu && contextMove.ply > 0 && (
@@ -331,6 +436,7 @@ export function App() {
           clientY={contextMenu.clientY}
           onSetNag={handleSetNag}
           onSetNote={handleSetNote}
+          onEdit={handleEdit}
           onClose={() => setContextMenu(null)}
         />
       )}

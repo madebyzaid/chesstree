@@ -323,6 +323,8 @@ export function parsePgn(pgn: string): RepertoireGame {
 
   function parseSequence(parentStart: MoveNode, isVariation: boolean): void {
     let current = parentStart;
+    // Comments before a variation's first move belong to that move
+    let before = '';
 
     while (cursor < tokens.length) {
       const tok = tokens[cursor];
@@ -346,7 +348,8 @@ export function parsePgn(pgn: string): RepertoireGame {
       }
 
       if (tok.type === 'comment') {
-        appendComment(current, tok.value);
+        if (isVariation && current === parentStart) before = `${before} ${tok.value}`.trim();
+        else appendComment(current, tok.value);
         cursor++;
         continue;
       }
@@ -375,6 +378,8 @@ export function parsePgn(pgn: string): RepertoireGame {
         const existing = current.children.find((c) => c.san === tok.san);
         if (existing) {
           current = existing;
+          if (before && !current.before?.includes(before)) current.before = `${current.before ?? ''} ${before}`.trim();
+          before = '';
           for (const n of tok.suffixNags) addNag(current, n);
           continue;
         }
@@ -409,6 +414,8 @@ export function parsePgn(pgn: string): RepertoireGame {
         });
         for (const n of tok.suffixNags) addNag(node, n);
 
+        if (before) node.before = before;
+        before = '';
         current.children.push(node);
         nodesById.set(id, node);
         totalMoves++;
