@@ -15,6 +15,10 @@ export interface VisualNode {
   descendantMoveCount: number;
   /** Whether this node's children are currently hidden. */
   collapsed: boolean;
+  /** This box ends a line whose last comment is "pending". */
+  pending: boolean;
+  /** Pending lines below this box. */
+  pendingCount: number;
 }
 
 export interface VisualTreeResult {
@@ -106,7 +110,12 @@ export function buildVisualTree(
       }
     }
 
+    const pending = !hasChildren && /^[Pp]ending$/.test(tail.note.trim());
+    const pendingCount = children.reduce((s, c) => s + c.pendingCount + Number(c.pending), 0);
+
     const node: VisualNode = {
+      pending,
+      pendingCount,
       id,
       isRoot: false,
       moves,
@@ -134,6 +143,8 @@ export function buildVisualTree(
   }
 
   const root: VisualNode = {
+    pending: false,
+    pendingCount: rootChildren.reduce((s, c) => s + c.pendingCount + Number(c.pending), 0),
     id: rootId,
     isRoot: true,
     moves: [game.root],

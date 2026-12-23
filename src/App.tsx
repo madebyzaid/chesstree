@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Settings } from 'lucide-react';
+import { ChevronsDownUp, ChevronsUpDown, Settings, Undo2 } from 'lucide-react';
 import { parsePgn } from './parser/pgnParser';
 import { serializePgn } from './parser/pgnSerializer';
 import { mergeCommentWithNote, parseComment, setPrimaryNag } from './parser/annotations';
@@ -9,6 +9,7 @@ import {
   getAncestorVisualIds,
   getDefaultCollapsedIds,
 } from './tree/buildVisualTree';
+import { editTree, type EditKind } from './tree/editTree';
 import { layoutTree } from './tree/layoutTree';
 import { TreeCanvas, type ContextMovePayload, type HoverMovePayload } from './components/TreeCanvas';
 import { BoardPanel } from './components/BoardPanel';
@@ -38,6 +39,7 @@ export function App() {
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(initial.collapsed);
   const [selectedMoveId, setSelectedMoveId] = useState<string>(initial.game.root.id);
   const [revision, setRevision] = useState(0);
+  const [history, setHistory] = useState<RepertoireGame[]>([]);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [hoverMove, setHoverMove] = useState<HoverMovePayload | null>(null);
@@ -142,6 +144,7 @@ export function App() {
       return false;
     }
     setGame(parsed);
+    setHistory([]);
     setCollapsedIds(getDefaultCollapsedIds(parsed));
     setSelectedMoveId(parsed.root.id);
     setHoverMove(null);
@@ -156,21 +159,27 @@ export function App() {
     return serializePgn(game);
   }, [game]);
 
+  const remember = useCallback((snapshot: RepertoireGame) => {
+    setHistory((h) => [...h.slice(-49), snapshot]);
+  }, []);
+
   const handleSetNag = useCallback(
     (moveId: string, nag: NagCode | null) => {
       const target = game.nodesById.get(moveId);
       if (!target || target.ply === 0) return;
+      remember(structuredClone(game));
       target.nags = setPrimaryNag(target.nags, nag);
       setRevision((r) => r + 1);
       savePgn(serializePgn(game));
     },
-    [game],
+    [game, remember],
   );
 
   const handleSetNote = useCallback(
     (moveId: string, note: string) => {
       const target = game.nodesById.get(moveId);
       if (!target) return;
+      remember(structuredClone(game));
       const merged = mergeCommentWithNote(target.comment, note);
       target.comment = merged;
       const parsed = parseComment(merged);
@@ -179,8 +188,48 @@ export function App() {
       setRevision((r) => r + 1);
       savePgn(serializePgn(game));
     },
-    [game],
+    [game, remember],
   );
+
+  const handleEdit = useCallback(
+    (moveId: string, kind: EditKind) => {
+      setContextMenu(null);
+      setHoverMove(null);
+      const snapshot = structuredClone(game);
+      if (!editTree(game, moveId, kind)) return;
+      remember(snapshot);
+      if (!game.nodesById.has(selectedMoveId)) {
+        setSelectedMoveId(snapshot.nodesById.get(moveId)!.parentId!);
+      }
+      setRevision((r) => r + 1);
+      savePgn(serializePgn(game));
+    },
+    [game, selectedMoveId, remember],
+  );
+
+  const handleUndo = () => {
+    const previous = history[history.length - 1];
+    if (!previous) return;
+    setHistory((h) => h.slice(0, -1));
+    setGame(previous);
+    setContextMenu(null);
+    savePgn(serializePgn(previous));
+  };
+
+  const anyCollapsed = [...visualTree.visualById.values()].some((n) => n.collapsed);
+
+  const toggleAll = () => {
+    const next = new Set<string>();
+    if (!anyCollapsed) {
+      const selected = visualTree.moveIdToVisualId.get(selectedMove.id)!;
+      const open = new Set(getAncestorVisualIds(visualTree.visualById, selected));
+      for (const n of visualTree.visualById.values()) {
+        if (!n.isRoot && n.hasChildren && !open.has(n.id)) next.add(n.id);
+      }
+    }
+    setCollapsedIds(next);
+    window.setTimeout(() => setFitTrigger((t) => t + 1), 30);
+  };
 
   const handleChangeSettings = useCallback((next: AppSettings) => {
     setSettings(next);
@@ -310,6 +359,16 @@ export function App() {
         >
           <Settings size={18} strokeWidth={1.9} />
         </button>
+        <div className="tree-tools">
+          <button type="button" className="settings-trigger" onClick={toggleAll}
+            title={anyCollapsed ? 'Expand all variations' : 'Collapse all variations'}>
+            {anyCollapsed ? <ChevronsUpDown size={18} /> : <ChevronsDownUp size={18} />}
+          </button>
+          <button type="button" className="settings-trigger" onClick={handleUndo}
+            disabled={history.length === 0} title="Undo">
+            <Undo2 size={18} />
+          </button>
+        </div>
       </main>
 
       <BoardPanel
@@ -331,6 +390,7 @@ export function App() {
           clientY={contextMenu.clientY}
           onSetNag={handleSetNag}
           onSetNote={handleSetNote}
+          onEdit={handleEdit}
           onClose={() => setContextMenu(null)}
         />
       )}

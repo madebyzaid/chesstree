@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import type { MoveNode, NagCode } from '../types/chess';
 import { getPrimaryNag, NAG_META, NAG_ORDER } from '../parser/annotations';
 import { MoveNotation } from './MoveNotation';
+import type { EditKind } from '../tree/editTree';
 
 interface ContextMenuProps {
   move: MoveNode;
@@ -11,10 +12,11 @@ interface ContextMenuProps {
   onSetNag: (moveId: string, nag: NagCode | null) => void;
   onSetNote: (moveId: string, note: string) => void;
   onClose: () => void;
+  onEdit: (moveId: string, kind: EditKind) => void;
 }
 
 const MENU_WIDTH = 248;
-const MENU_HEIGHT = 216;
+const MENU_HEIGHT = 300;
 const MARGIN = 12;
 
 export function ContextMenu({
@@ -24,6 +26,7 @@ export function ContextMenu({
   onSetNag,
   onSetNote,
   onClose,
+  onEdit,
 }: ContextMenuProps) {
   const menuRef = useRef<HTMLDivElement | null>(null);
   const [noteDraft, setNoteDraft] = useState(move.note);
@@ -119,6 +122,20 @@ export function ContextMenu({
         >
           Clear
         </button>
+      </div>
+
+      <div className="context-menu__edit">
+        {(
+          [
+            ['promote', 'Promote variation'],
+            ['main', 'Make main line'],
+            ['delete', 'Delete move'],
+          ] as const
+        ).map(([kind, label]) => (
+          <button key={kind} type="button" className="nag-option" onClick={() => onEdit(move.id, kind)}>
+            {label}
+          </button>
+        ))}
       </div>
 
       <div className="context-menu__note">

@@ -150,7 +150,6 @@ input {
   top: 0;
   left: 0;
   transform-origin: 0 0;
-  will-change: transform;
 }
 
 .edges-layer {
@@ -876,3 +875,10 @@ input {
     flex-shrink: 0;
   }
 }
+
+.tree-node--pending { border: 2px dashed #d97706; }
+.pending-icon { position: absolute; top: -7px; left: -7px; color: #d97706; background: var(--bg-surface); border-radius: 50%; }
+.context-menu__edit { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; }
+.tree-tools .settings-trigger { left: 62px; }
+.tree-tools .settings-trigger + .settings-trigger { left: 108px; }
+.tree-tools .settings-trigger:disabled { opacity: 0.4; cursor: default; }

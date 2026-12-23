@@ -8,7 +8,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight, Hourglass } from 'lucide-react';
 import type { LayoutOrientation, MoveNode } from '../types/chess';
 import { getPrimaryNag } from '../parser/annotations';
 import type { LayoutNode, TreeLayoutResult } from '../tree/layoutTree';
@@ -97,6 +97,7 @@ const TreeNodeCard = memo(function TreeNodeCard({
         'tree-node',
         data.isRoot ? 'tree-node--root' : 'tree-node--moves',
         isOnActivePath ? 'tree-node--path' : '',
+        data.pending ? 'tree-node--pending' : '',
         isTransitioning ? 'tree-node--anim' : '',
       ]
         .filter(Boolean)
@@ -209,6 +210,8 @@ const TreeNodeCard = memo(function TreeNodeCard({
         </div>
       )}
 
+      {data.pending && <Hourglass className="pending-icon" size={12} aria-label="Pending" />}
+
       {data.hasChildren && !data.isRoot && (
         <button
           type="button"
@@ -233,6 +236,7 @@ const TreeNodeCard = memo(function TreeNodeCard({
             <span className="collapse-count">
               <ChevronRight size={11} strokeWidth={2.5} />
               {data.descendantMoveCount}
+              {data.pendingCount > 0 && ` ⏳ ${data.pendingCount}`}
             </span>
           ) : (
             <ChevronDown size={11} strokeWidth={2.5} />
@@ -291,7 +295,7 @@ export function TreeCanvas({
   const applyTransformImmediate = useCallback((next: TransformState) => {
     transformRef.current = next;
     if (worldRef.current) {
-      worldRef.current.style.transform = `translate3d(${next.x}px, ${next.y}px, 0) scale(${next.k})`;
+      worldRef.current.style.transform = `translate(${next.x}px, ${next.y}px) scale(${next.k})`;
     }
     if (rafRef.current === null) {
       rafRef.current = window.requestAnimationFrame(() => {
@@ -389,7 +393,7 @@ export function TreeCanvas({
   // Keep world CSS transform synced when viewTransform updates.
   useEffect(() => {
     if (worldRef.current) {
-      worldRef.current.style.transform = `translate3d(${viewTransform.x}px, ${viewTransform.y}px, 0) scale(${viewTransform.k})`;
+      worldRef.current.style.transform = `translate(${viewTransform.x}px, ${viewTransform.y}px) scale(${viewTransform.k})`;
     }
   }, [viewTransform]);
 
