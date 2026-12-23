@@ -37,6 +37,12 @@ export function BoardPanel({ move, boardOrientation, theme }: BoardPanelProps) {
     };
   }, [move.uci, palette.highlight]);
 
+  // Square of the piece that just moved, counted from the top-left corner.
+  const file = move.uci.charCodeAt(2) - 97;
+  const rank = Number(move.uci[3]);
+  const column = boardOrientation === 'white' ? file : 7 - file;
+  const row = boardOrientation === 'white' ? 8 - rank : rank - 1;
+
   const moveLabel = move.ply === 0
     ? 'Starting position'
     : move.color === 'w'
@@ -77,6 +83,15 @@ export function BoardPanel({ move, boardOrientation, theme }: BoardPanelProps) {
             },
           }}
         />
+        {nag && move.uci && (
+          <span
+            className={`board-nag nag-badge--${nag.className}`}
+            style={{ left: `${column * 12.5 + 7}%`, top: `${row * 12.5 + 0.5}%` }}
+            aria-label={nag.label}
+          >
+            {nag.symbol}
+          </span>
+        )}
       </div>
 
       <div className="board-meta">
@@ -88,11 +103,6 @@ export function BoardPanel({ move, boardOrientation, theme }: BoardPanelProps) {
               <>
                 <span className="move-num">{moveLabel}</span>
                 <MoveNotation san={move.san} size={15} />
-                {nag && (
-                  <span className={`nag-badge nag-badge--${nag.className}`}>
-                    {nag.symbol}
-                  </span>
-                )}
               </>
             )}
           </div>
