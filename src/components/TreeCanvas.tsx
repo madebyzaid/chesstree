@@ -1,4 +1,5 @@
 import {
+  Fragment,
   memo,
   useCallback,
   useEffect,
@@ -49,6 +50,7 @@ interface TreeCanvasProps {
   onToggleCollapse: (visualId: string) => void;
   onHoverMove: (payload: HoverMovePayload | null) => void;
   onContextMove: (payload: ContextMovePayload) => void;
+  onJump: (moveId: string) => void;
 }
 
 const MIN_ZOOM = 0.14;
@@ -83,8 +85,10 @@ const TreeNodeCard = memo(function TreeNodeCard({
   onToggleCollapse,
   onHoverMove,
   onContextMove,
+  onJump,
 }: TreeNodeCardProps) {
   const { data } = node;
+  const [warnId, setWarnId] = useState<string | null>(null);
 
   const handleToggle = (e: ReactMouseEvent) => {
     e.stopPropagation();
@@ -98,6 +102,7 @@ const TreeNodeCard = memo(function TreeNodeCard({
         data.isRoot ? 'tree-node--root' : 'tree-node--moves',
         isOnActivePath ? 'tree-node--path' : '',
         data.pending ? 'tree-node--pending' : '',
+        warnId ? 'tree-node--warn' : '',
         isTransitioning ? 'tree-node--anim' : '',
       ]
         .filter(Boolean)
@@ -152,13 +157,16 @@ const TreeNodeCard = memo(function TreeNodeCard({
             const numLabel =
               move.color === 'w' ? `${move.moveNumber}.` : `${move.moveNumber}…`;
 
+            const mark = data.marks[idx];
+
             return (
+              <Fragment key={move.id}>
               <button
-                key={move.id}
                 type="button"
                 className={[
                   'move-chip',
                   isSelected ? 'is-selected' : '',
+                  nag ? `move-chip--${nag.className}` : '',
                   !isSelected && isPathMove ? 'is-path' : '',
                 ]
                   .filter(Boolean)
@@ -196,15 +204,28 @@ const TreeNodeCard = memo(function TreeNodeCard({
               >
                 {showMoveNum && <span className="move-num">{numLabel}</span>}
                 <MoveNotation san={move.san} size={13} />
-                {nag && (
-                  <span className={`nag-badge nag-badge--${nag.className}`}>
-                    {nag.symbol}
-                  </span>
-                )}
+                {nag && <span>{nag.symbol}</span>}
                 {move.note && (
                   <span className="note-dot" title={move.note} aria-label="Has comment" />
                 )}
               </button>
+              {mark && (
+                <button type="button" className={mark.extra ? 'transpose is-red' : 'transpose'}
+                  title="Go to main copy" onClick={() => onJump(mark.targetId)}>⇄</button>
+              )}
+              {mark && mark.extra > 0 && (
+                <button type="button" className="transpose is-red" aria-label="Transposition warning"
+                  onClick={() => setWarnId(warnId ? null : move.id)}>⚠</button>
+              )}
+              {mark && warnId === move.id && (
+                <div className="transpose-pop">
+                  {mark.extra} move(s) continue after this transposition. Nothing has been removed.
+                  <button type="button" onClick={() => { setWarnId(null); onJump(mark.targetId); }}>
+                    Go to main copy
+                  </button>
+                </div>
+              )}
+              </Fragment>
             );
           })}
         </div>
@@ -362,6 +383,26 @@ export function TreeCanvas({
       return () => window.clearTimeout(timer);
     }
   }, [orientation, fitToScreen]);
+
+  // After a ⇄ jump, centre the target once its branch is open.
+  const jumpRef = useRef<string | null>(null);
+  const handleJump = useCallback((moveId: string) => {
+    jumpRef.current = moveId;
+    onSelectMove(moveId);
+  }, [onSelectMove]);
+  useEffect(() => {
+    const id = jumpRef.current;
+    const el = containerRef.current;
+    const target = layoutResult.nodes.find((n) => n.data.moves.some((m) => m.id === id));
+    if (!id || !el || !target || selectedMoveId !== id) return;
+    jumpRef.current = null;
+    const { k } = transformRef.current;
+    applyTransformImmediate({
+      x: el.clientWidth / 2 - (target.x + target.width / 2) * k,
+      y: el.clientHeight / 2 - (target.y + target.height / 2) * k,
+      k,
+    });
+  }, [layoutResult, selectedMoveId, applyTransformImmediate]);
 
   // Wheel / trackpad zoom toward cursor.
   useEffect(() => {
@@ -551,6 +592,7 @@ export function TreeCanvas({
                   d={edge.path}
                   className={[
                     'tree-edge',
+                    edge.main ? 'tree-edge--main' : '',
                     isActive ? 'tree-edge--active' : '',
                     isHovered ? 'tree-edge--hover' : '',
                     isTransitioning ? 'tree-edge--anim' : '',
@@ -607,6 +649,7 @@ export function TreeCanvas({
               onToggleCollapse={onToggleCollapse}
               onHoverMove={onHoverMove}
               onContextMove={onContextMove}
+              onJump={handleJump}
             />
           ))}
         </div>

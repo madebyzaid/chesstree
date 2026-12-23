@@ -1,4 +1,4 @@
-import { hierarchy, tree } from 'd3-hierarchy';
+import { hierarchy, type HierarchyNode } from 'd3-hierarchy';
 import type { LayoutOrientation, MoveNode } from '../types/chess';
 import { getPrimaryNag } from '../parser/annotations';
 import type { VisualNode } from './buildVisualTree';
@@ -17,6 +17,8 @@ export interface LayoutEdge {
   id: string;
   parentId: string;
   childId: string;
+  /** Leads to the main line at a branch point. */
+  main: boolean;
   /** Target move ID (first move of child visual node) for hover preview. */
   moveId: string;
   /** Target position FEN for hover preview. */
@@ -120,7 +122,7 @@ export function measureVisualNode(
 
   for (let i = 0; i < node.moves.length; i++) {
     const m = node.moves[i];
-    const chipW = estimateMoveChipWidth(m, i === 0);
+    const chipW = estimateMoveChipWidth(m, i === 0) + (node.marks[i] ? (node.marks[i]!.extra ? 44 : 24) : 0);
     const needed = lineWidth === 0 ? chipW : lineWidth + CHIP_GAP + chipW;
     if (lineWidth > 0 && needed > innerMax) {
       maxLineWidth = Math.max(maxLineWidth, lineWidth);
@@ -197,26 +199,35 @@ export function layoutTree(
     sizes.set(d.data.id, measureVisualNode(d.data, orientation));
   });
 
-  // Use unit breadth = 1 in d3.tree so dynamic separation maps directly to pixel distances.
-  const breadthOf = (id: string) => {
-    const s = sizes.get(id)!;
-    return isHorizontal ? s.height : s.width;
+  // The first child stays level with its parent; each later sibling is packed
+  // below (or right of) the ones before it, so main lines run straight.
+  type Span = [number, number];
+  const offsets = new Map<string, number>(); // from the parent's centre line
+  const contour = (d: HierarchyNode<VisualNode>): Span[] => {
+    const half = breadthOf(d.data.id) / 2;
+    const below: Span[] = [];
+    for (const [i, child] of (d.children ?? []).entries()) {
+      const spans = contour(child);
+      let shift = 0;
+      if (i > 0) {
+        shift = Math.max(...spans.slice(0, below.length).map(([lo], k) => below[k][1] - lo)) + siblingGap;
+      }
+      offsets.set(child.data.id, shift);
+      spans.forEach(([lo, hi], k) => {
+        below[k] = below[k]
+          ? [Math.min(below[k][0], lo + shift), Math.max(below[k][1], hi + shift)]
+          : [lo + shift, hi + shift];
+      });
+    }
+    return [[-half, half], ...below];
   };
-  const thicknessOf = (id: string) => {
-    const s = sizes.get(id)!;
-    return isHorizontal ? s.width : s.height;
-  };
+  contour(hRoot);
 
-  const layout = tree<VisualNode>()
-    .nodeSize([1, 1])
-    .separation((a, b) => {
-      const sa = breadthOf(a.data.id);
-      const sb = breadthOf(b.data.id);
-      const extra = a.parent === b.parent ? siblingGap : siblingGap * 1.45;
-      return sa / 2 + sb / 2 + extra;
-    });
-
-  layout(hRoot);
+  const centres = new Map<string, number>();
+  hRoot.eachBefore((d) => {
+    const base = d.parent ? centres.get(d.parent.data.id)! : 0;
+    centres.set(d.data.id, base + (offsets.get(d.data.id) ?? 0));
+  });
 
   // Compute non-overlapping depth-axis offsets based on the thickest node at each depth.
   const maxThickByDepth = new Map<number, number>();
@@ -240,7 +251,7 @@ export function layoutTree(
   hRoot.each((d) => {
     const size = sizes.get(d.data.id)!;
     const dPos = depthStart.get(d.depth) ?? 0;
-    const breadthCenter = d.x ?? 0;
+    const breadthCenter = centres.get(d.data.id)!;
 
     const x = isHorizontal ? dPos : breadthCenter - size.width / 2;
     const y = isHorizontal ? breadthCenter - size.height / 2 : dPos;
@@ -299,6 +310,7 @@ export function layoutTree(
       id: `e:${parent.id}->${child.id}`,
       parentId: parent.id,
       childId: child.id,
+      main: d.parent.children!.length > 1 && d.parent.children![0] === d,
       moveId: firstMove.id,
       fen: firstMove.fen,
       ...geo,
