@@ -50,7 +50,6 @@ interface TreeCanvasProps {
   onToggleCollapse: (visualId: string) => void;
   onHoverMove: (payload: HoverMovePayload | null) => void;
   onContextMove: (payload: ContextMovePayload) => void;
-  onJump: (moveId: string) => void;
 }
 
 const MIN_ZOOM = 0.14;
@@ -72,6 +71,7 @@ interface TreeNodeCardProps {
   onToggleCollapse: (visualId: string) => void;
   onHoverMove: (payload: HoverMovePayload | null) => void;
   onContextMove: (payload: ContextMovePayload) => void;
+  onJump: (moveId: string) => void;
 }
 
 const TreeNodeCard = memo(function TreeNodeCard({

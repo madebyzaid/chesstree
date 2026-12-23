@@ -199,6 +199,9 @@ export function layoutTree(
     sizes.set(d.data.id, measureVisualNode(d.data, orientation));
   });
 
+  const breadthOf = (id: string) => (isHorizontal ? sizes.get(id)!.height : sizes.get(id)!.width);
+  const thicknessOf = (id: string) => (isHorizontal ? sizes.get(id)!.width : sizes.get(id)!.height);
+
   // The first child stays level with its parent; each later sibling is packed
   // below (or right of) the ones before it, so main lines run straight.
   type Span = [number, number];
