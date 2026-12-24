@@ -51,4 +51,4 @@ npm run tauri build   # make an installer
 
 ## Engine
 
-Desktop only. In Settings, choose your [Stockfish](https://stockfishchess.org/download/) executable, then press Start engine under the board. You get an eval bar, the top lines and blue arrows; search limit, lines, threads and hash are in Settings. A move already in your repertoire keeps its green arrow.
+Desktop only. In Settings, choose your [Stockfish](https://stockfishchess.org/download/) executable, then press the play button under the board. You get the evaluation, the top lines and blue arrows; the engine name, search limit, lines, threads and hash are in Settings. A move already in your repertoire keeps its green arrow.
