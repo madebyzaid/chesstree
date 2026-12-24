@@ -73,12 +73,10 @@ describe('2000+ move performance', () => {
 
     const t0 = performance.now();
     const visual = buildVisualTree(game, new Set());
-    const layoutH = layoutTree(visual.root, 'horizontal');
-    const layoutV = layoutTree(visual.root, 'vertical');
+    const layout = layoutTree(visual.root);
     const elapsed = performance.now() - t0;
 
-    expect(layoutH.nodes.length).toBeGreaterThan(1000);
-    expect(layoutV.nodes.length).toBe(layoutH.nodes.length);
+    expect(layout.nodes.length).toBeGreaterThan(1000);
     expect(elapsed).toBeLessThan(1000);
   });
 });

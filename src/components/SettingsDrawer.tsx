@@ -1,12 +1,9 @@
 import { useRef, useState, type ChangeEvent } from 'react';
 import {
-  ArrowDownUp,
   Check,
   Copy,
   Download,
   FlipVertical2,
-  Moon,
-  Sun,
   Upload,
   X,
 } from 'lucide-react';
@@ -165,44 +162,6 @@ export function SettingsDrawer({
         <div className="drawer__section">
           <span className="drawer__label">View</span>
           <div className="drawer__toggles">
-            <button
-              type="button"
-              className="toggle-row"
-              onClick={() =>
-                onChangeSettings({
-                  ...settings,
-                  layout: settings.layout === 'horizontal' ? 'vertical' : 'horizontal',
-                })
-              }
-            >
-              <span className="toggle-row__label">
-                <ArrowDownUp size={15} />
-                Layout
-              </span>
-              <span className="toggle-row__value">
-                {settings.layout === 'horizontal' ? 'Horizontal' : 'Vertical'}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              className="toggle-row"
-              onClick={() =>
-                onChangeSettings({
-                  ...settings,
-                  theme: settings.theme === 'dark' ? 'light' : 'dark',
-                })
-              }
-            >
-              <span className="toggle-row__label">
-                {settings.theme === 'dark' ? <Moon size={15} /> : <Sun size={15} />}
-                Theme
-              </span>
-              <span className="toggle-row__value">
-                {settings.theme === 'dark' ? 'Dark' : 'Light'}
-              </span>
-            </button>
-
             <button
               type="button"
               className="toggle-row"

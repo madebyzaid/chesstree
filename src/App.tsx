@@ -48,11 +48,6 @@ export function App() {
   const [contextMenu, setContextMenu] = useState<ContextMovePayload | null>(null);
   const [fitTrigger, setFitTrigger] = useState(0);
 
-  // Sync theme attribute on document root.
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', settings.theme);
-  }, [settings.theme]);
-
   // Autosave settings.
   useEffect(() => {
     saveSettings(settings);
@@ -66,8 +61,8 @@ export function App() {
   );
 
   const layoutResult = useMemo(
-    () => layoutTree(visualTree.root, settings.layout),
-    [visualTree.root, settings.layout],
+    () => layoutTree(visualTree.root),
+    [visualTree.root],
   );
 
   const selectedMove: MoveNode =
@@ -286,7 +281,7 @@ export function App() {
     setSettings(next);
   }, []);
 
-  // Keyboard shortcuts: arrow keys walk the tree (orientation-aware), F fits to screen.
+  // Keyboard shortcuts: arrow keys walk the tree , F fits to screen.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -310,11 +305,10 @@ export function App() {
         return;
       }
 
-      const isH = settings.layout === 'horizontal';
-      const forwardKey = isH ? 'ArrowRight' : 'ArrowDown';
-      const backKey = isH ? 'ArrowLeft' : 'ArrowUp';
-      const nextSibKey = isH ? 'ArrowDown' : 'ArrowRight';
-      const prevSibKey = isH ? 'ArrowUp' : 'ArrowLeft';
+      const forwardKey = 'ArrowRight';
+      const backKey = 'ArrowLeft';
+      const nextSibKey = 'ArrowDown';
+      const prevSibKey = 'ArrowUp';
 
       if (e.key === forwardKey) {
         if (selectedMove.children.length === 0) return;
@@ -371,7 +365,6 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     selectedMove,
-    settings.layout,
     game.nodesById,
     visualTree,
     collapsedIds,
@@ -389,7 +382,6 @@ export function App() {
       <main className="canvas-stage">
         <TreeCanvas
           layoutResult={layoutResult}
-          orientation={settings.layout}
           selectedMoveId={selectedMove.id}
           activeVisualIds={activeVisualIds}
           activeMoveIds={activeMoveIds}
@@ -437,7 +429,6 @@ export function App() {
         onPlay={handlePlay}
         move={selectedMove}
         boardOrientation={settings.boardOrientation}
-        theme={settings.theme}
       />
 
       <HoverPreview

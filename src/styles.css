@@ -11,7 +11,8 @@
   --nag-blunder: #ef4444;
 }
 
-:root[data-theme='dark'] {
+:root {
+  color-scheme: dark;
   --bg-canvas: #0f1115;
   --bg-dot: rgba(255, 255, 255, 0.055);
   --bg-panel: #14171d;
@@ -32,29 +33,6 @@
   --shadow-lg: 0 18px 42px rgba(0, 0, 0, 0.5);
   --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.3);
   --note-dot: #60a5fa;
-}
-
-:root[data-theme='light'] {
-  --bg-canvas: #f6f7f9;
-  --bg-dot: rgba(15, 23, 42, 0.075);
-  --bg-panel: #ffffff;
-  --bg-surface: #ffffff;
-  --bg-surface-hover: #f1f4f8;
-  --bg-surface-elevated: #ffffff;
-  --border-subtle: rgba(15, 23, 42, 0.1);
-  --border-strong: rgba(15, 23, 42, 0.18);
-  --text-primary: #111827;
-  --text-secondary: #4b5563;
-  --text-muted: #7b8494;
-  --accent: #2563eb;
-  --accent-soft: rgba(37, 99, 235, 0.12);
-  --accent-ring: rgba(37, 99, 235, 0.48);
-  --edge-color: rgba(71, 85, 105, 0.28);
-  --edge-active: #2563eb;
-  --edge-hover: rgba(15, 23, 42, 0.65);
-  --shadow-lg: 0 16px 38px rgba(15, 23, 42, 0.14);
-  --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.06);
-  --note-dot: #2563eb;
 }
 
 *,
@@ -176,11 +154,6 @@ input {
   stroke-width: 2.4;
 }
 
-.tree-edge--anim {
-  transition: d 320ms cubic-bezier(0.22, 1, 0.36, 1), stroke 140ms ease,
-    stroke-width 140ms ease;
-}
-
 .tree-edge-hit {
   fill: none;
   stroke: transparent;
@@ -205,11 +178,6 @@ input {
   background: var(--bg-surface);
   box-shadow: var(--shadow-sm);
   transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
-}
-
-.tree-node--anim {
-  transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms ease,
-    box-shadow 140ms ease;
 }
 
 .tree-node--path {
@@ -410,12 +378,6 @@ input {
 
 .collapse-toggle--horizontal.is-collapsed {
   right: -18px;
-}
-
-.collapse-toggle--vertical {
-  bottom: -11px;
-  left: 50%;
-  transform: translateX(-50%);
 }
 
 .collapse-count {
@@ -844,14 +806,7 @@ input {
 }
 
 /* Respect Reduced Motion */
-@media (prefers-reduced-motion: reduce) {
-  .tree-node--anim,
-  .tree-edge--anim,
-  .settings-drawer,
-  .drawer-backdrop {
-    transition: none !important;
-  }
-}
+@media (prefers-reduced-motion: reduce) {}
 
 /* Responsive fallback for narrower windows */
 @media (max-width: 780px) {

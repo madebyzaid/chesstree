@@ -48,12 +48,8 @@ export interface RepertoireGame {
   warnings: string[];
 }
 
-export type LayoutOrientation = 'horizontal' | 'vertical';
-export type ThemeMode = 'light' | 'dark';
 export type BoardOrientation = 'white' | 'black';
 
 export interface AppSettings {
-  layout: LayoutOrientation;
-  theme: ThemeMode;
   boardOrientation: BoardOrientation;
 }
