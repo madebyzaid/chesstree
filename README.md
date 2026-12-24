@@ -6,10 +6,9 @@ A chess repertoire viewer that shows your PGN as an expandable tree, with a boar
 
 - Import and export PGN
 - Forced move sequences grouped into one box, with branches you can expand and collapse
-- Horizontal or vertical layout, with pan and zoom
+- Tree with pan and zoom
 - Board view of the selected move and a preview on hover
 - Right-click a move to add an annotation symbol or a note
-- Light and dark themes
 
 ## Getting started
 
@@ -38,3 +37,14 @@ npm run dev
 | Arrow keys | Move through the tree |
 | `F` or `0` | Fit the tree to the screen |
 | `Esc` | Close the menu or settings |
+
+## Desktop app
+
+Built with [Tauri](https://tauri.app). Needs Rust and the [Tauri system requirements](https://tauri.app/start/prerequisites/).
+
+```bash
+npm run tauri dev     # run
+npm run tauri build   # make an installer
+```
+
+`Ctrl+O` opens a `.pgn`, `Ctrl+S` saves, `Ctrl+Shift+S` saves as. An open file stays in step both ways: edits are saved automatically and outside changes are reloaded. Files with several games are not auto-saved. Earlier versions are kept next to the file as `.1.bak` to `.3.bak`.

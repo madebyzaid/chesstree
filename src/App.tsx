@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronsDownUp, ChevronsUpDown, Redo2, Settings, Undo2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronsDownUp, ChevronsUpDown, FolderOpen, Redo2, Save, Settings, Undo2 } from 'lucide-react';
 import { parsePgn } from './parser/pgnParser';
 import { serializePgn } from './parser/pgnSerializer';
 import { mergeCommentWithNote, parseComment, setPrimaryNag } from './parser/annotations';
@@ -9,6 +9,7 @@ import {
   getAncestorVisualIds,
   getDefaultCollapsedIds,
 } from './tree/buildVisualTree';
+import { carryView } from './tree/carryView';
 import { addMove, editTree, type EditKind } from './tree/editTree';
 import { layoutTree } from './tree/layoutTree';
 import { TreeCanvas, type ContextMovePayload, type HoverMovePayload } from './components/TreeCanvas';
@@ -16,6 +17,7 @@ import { BoardPanel } from './components/BoardPanel';
 import { HoverPreview } from './components/HoverPreview';
 import { ContextMenu } from './components/ContextMenu';
 import { SettingsDrawer } from './components/SettingsDrawer';
+import { confirmBox, isDesktop, useDesktopFile, warnBox } from './desktop';
 import { loadSavedPgn, loadSettings, savePgn, saveSettings } from './utils/storage';
 
 function loadInitialGame(): RepertoireGame {
@@ -47,11 +49,6 @@ export function App() {
   const [contextMenu, setContextMenu] = useState<ContextMovePayload | null>(null);
   const [fitTrigger, setFitTrigger] = useState(0);
 
-  // Sync theme attribute on document root.
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', settings.theme);
-  }, [settings.theme]);
-
   // Autosave settings.
   useEffect(() => {
     saveSettings(settings);
@@ -65,8 +62,8 @@ export function App() {
   );
 
   const layoutResult = useMemo(
-    () => layoutTree(visualTree.root, settings.layout),
-    [visualTree.root, settings.layout],
+    () => layoutTree(visualTree.root),
+    [visualTree.root],
   );
 
   const selectedMove: MoveNode =
@@ -135,27 +132,42 @@ export function App() {
     });
   }, []);
 
-  const handleImportPgn = useCallback((pgn: string) => {
+  const viewRef = useRef({ game, selectedMoveId, collapsedIds });
+  viewRef.current = { game, selectedMoveId, collapsedIds };
+
+  const loadPgn = useCallback(async (pgn: string, keepView = false) => {
     const parsed = parsePgn(pgn);
     if (parsed.totalMoves === 0 && !parsed.root.comment) {
-      window.alert('No moves found in that PGN. Your repertoire is unchanged.');
-      return false;
-    }
-    if (game.totalMoves > 0 && !window.confirm('Replace your current repertoire?')) {
+      await warnBox('No moves found in that PGN. Your repertoire is unchanged.');
       return false;
     }
     setGame(parsed);
     setHistory([]);
     setFuture([]);
-    setCollapsedIds(getDefaultCollapsedIds(parsed));
-    setSelectedMoveId(parsed.root.id);
+    const old = viewRef.current;
+    const view = keepView
+      ? carryView(old.game, parsed, old.selectedMoveId, old.collapsedIds)
+      : { selectedId: parsed.root.id, collapsed: getDefaultCollapsedIds(parsed) };
+    setCollapsedIds(view.collapsed);
+    setSelectedMoveId(view.selectedId);
     setHoverMove(null);
     setContextMenu(null);
     setRevision((r) => r + 1);
     savePgn(serializePgn(parsed));
-    window.setTimeout(() => setFitTrigger((t) => t + 1), 30);
+    if (!keepView) window.setTimeout(() => setFitTrigger((t) => t + 1), 30);
     return true;
-  }, [game]);
+  }, []);
+
+  const file = useDesktopFile(game, revision, loadPgn);
+
+  const handleImportPgn = useCallback(async (pgn: string) => {
+    if (game.totalMoves > 0 && !(await confirmBox('Replace your current repertoire?'))) {
+      return false;
+    }
+    if (!(await loadPgn(pgn))) return false;
+    file.detach(); // pasted text must not overwrite the open file
+    return true;
+  }, [game, loadPgn, file.detach]);
 
   const handleExportPgn = useCallback(() => {
     return serializePgn(game);
@@ -277,7 +289,7 @@ export function App() {
     setSettings(next);
   }, []);
 
-  // Keyboard shortcuts: arrow keys walk the tree (orientation-aware), F fits to screen.
+  // Keyboard shortcuts: arrow keys walk the tree , F fits to screen.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -301,11 +313,10 @@ export function App() {
         return;
       }
 
-      const isH = settings.layout === 'horizontal';
-      const forwardKey = isH ? 'ArrowRight' : 'ArrowDown';
-      const backKey = isH ? 'ArrowLeft' : 'ArrowUp';
-      const nextSibKey = isH ? 'ArrowDown' : 'ArrowRight';
-      const prevSibKey = isH ? 'ArrowUp' : 'ArrowLeft';
+      const forwardKey = 'ArrowRight';
+      const backKey = 'ArrowLeft';
+      const nextSibKey = 'ArrowDown';
+      const prevSibKey = 'ArrowUp';
 
       if (e.key === forwardKey) {
         if (selectedMove.children.length === 0) return;
@@ -362,7 +373,6 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     selectedMove,
-    settings.layout,
     game.nodesById,
     visualTree,
     collapsedIds,
@@ -380,7 +390,6 @@ export function App() {
       <main className="canvas-stage">
         <TreeCanvas
           layoutResult={layoutResult}
-          orientation={settings.layout}
           selectedMoveId={selectedMove.id}
           activeVisualIds={activeVisualIds}
           activeMoveIds={activeMoveIds}
@@ -401,6 +410,13 @@ export function App() {
         >
           <Settings size={18} strokeWidth={1.9} />
         </button>
+        {isDesktop && (
+          <div className="file-bar">
+            <button type="button" onClick={file.open} title="Open (Ctrl+O)"><FolderOpen size={16} /></button>
+            <button type="button" onClick={() => file.save()} title="Save (Ctrl+S, Ctrl+Shift+S: save as)"><Save size={16} /></button>
+            <span>{file.name}{file.dirty && ' •'}</span>
+          </div>
+        )}
         <div className="tree-tools">
           <button type="button" className="settings-trigger" onClick={toggleAll}
             title={anyCollapsed ? 'Expand all variations' : 'Collapse all variations'}>
@@ -421,7 +437,6 @@ export function App() {
         onPlay={handlePlay}
         move={selectedMove}
         boardOrientation={settings.boardOrientation}
-        theme={settings.theme}
       />
 
       <HoverPreview

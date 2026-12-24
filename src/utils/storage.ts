@@ -4,8 +4,6 @@ const PGN_KEY = 'chesstree:pgn:v1';
 const SETTINGS_KEY = 'chesstree:settings:v1';
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  layout: 'horizontal',
-  theme: 'dark',
   boardOrientation: 'white',
 };
 
@@ -31,8 +29,6 @@ export function loadSettings(): AppSettings {
     if (!raw) return DEFAULT_SETTINGS;
     const parsed = JSON.parse(raw) as Partial<AppSettings>;
     return {
-      layout: parsed.layout === 'vertical' ? 'vertical' : 'horizontal',
-      theme: parsed.theme === 'light' ? 'light' : 'dark',
       boardOrientation: parsed.boardOrientation === 'black' ? 'black' : 'white',
     };
   } catch {

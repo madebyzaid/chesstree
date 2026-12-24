@@ -10,7 +10,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { ChevronDown, ChevronRight, Hourglass } from 'lucide-react';
-import type { LayoutOrientation, MoveNode } from '../types/chess';
+import type { MoveNode } from '../types/chess';
 import { getPrimaryNag } from '../parser/annotations';
 import type { LayoutNode, TreeLayoutResult } from '../tree/layoutTree';
 import { MoveNotation } from './MoveNotation';
@@ -36,7 +36,6 @@ interface TransformState {
 
 interface TreeCanvasProps {
   layoutResult: TreeLayoutResult;
-  orientation: LayoutOrientation;
   selectedMoveId: string;
   /** Visual node IDs along the path from root to selected move. */
   activeVisualIds: Set<string>;
@@ -62,11 +61,9 @@ function clamp(v: number, min: number, max: number): number {
 
 interface TreeNodeCardProps {
   node: LayoutNode;
-  orientation: LayoutOrientation;
   isOnActivePath: boolean;
   selectedMoveId: string;
   activeMoveIds: Set<string>;
-  isTransitioning: boolean;
   onSelectMove: (moveId: string) => void;
   onToggleCollapse: (visualId: string) => void;
   onHoverMove: (payload: HoverMovePayload | null) => void;
@@ -76,11 +73,9 @@ interface TreeNodeCardProps {
 
 const TreeNodeCard = memo(function TreeNodeCard({
   node,
-  orientation,
   isOnActivePath,
   selectedMoveId,
   activeMoveIds,
-  isTransitioning,
   onSelectMove,
   onToggleCollapse,
   onHoverMove,
@@ -103,7 +98,6 @@ const TreeNodeCard = memo(function TreeNodeCard({
         isOnActivePath ? 'tree-node--path' : '',
         data.pending ? 'tree-node--pending' : '',
         warnId ? 'tree-node--warn' : '',
-        isTransitioning ? 'tree-node--anim' : '',
       ]
         .filter(Boolean)
         .join(' ')}
@@ -238,9 +232,7 @@ const TreeNodeCard = memo(function TreeNodeCard({
           type="button"
           className={[
             'collapse-toggle',
-            orientation === 'vertical'
-              ? 'collapse-toggle--vertical'
-              : 'collapse-toggle--horizontal',
+            'collapse-toggle--horizontal',
             data.collapsed ? 'is-collapsed' : '',
           ]
             .filter(Boolean)
@@ -270,7 +262,6 @@ const TreeNodeCard = memo(function TreeNodeCard({
 
 export function TreeCanvas({
   layoutResult,
-  orientation,
   selectedMoveId,
   activeVisualIds,
   activeMoveIds,
@@ -292,10 +283,7 @@ export function TreeCanvas({
   });
   const [viewport, setViewport] = useState({ width: 1000, height: 700 });
   const [isDragging, setIsDragging] = useState(false);
-  const [isTransitioning, setIsTransitioning] = useState(false);
   const [hoveredEdgeId, setHoveredEdgeId] = useState<string | null>(null);
-
-  const prevOrientationRef = useRef<LayoutOrientation>(orientation);
   const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
   const dragStartRef = useRef<{
     clientX: number;
@@ -372,17 +360,6 @@ export function TreeCanvas({
       fitToScreen();
     }
   }, [fitTrigger, fitToScreen]);
-
-  // Smooth layout transition when toggling horizontal / vertical orientation.
-  useEffect(() => {
-    if (prevOrientationRef.current !== orientation) {
-      prevOrientationRef.current = orientation;
-      setIsTransitioning(true);
-      fitToScreen();
-      const timer = window.setTimeout(() => setIsTransitioning(false), 380);
-      return () => window.clearTimeout(timer);
-    }
-  }, [orientation, fitToScreen]);
 
   // After a ⇄ jump, centre the target once its branch is open.
   const jumpRef = useRef<string | null>(null);
@@ -595,7 +572,6 @@ export function TreeCanvas({
                     edge.main ? 'tree-edge--main' : '',
                     isActive ? 'tree-edge--active' : '',
                     isHovered ? 'tree-edge--hover' : '',
-                    isTransitioning ? 'tree-edge--anim' : '',
                   ]
                     .filter(Boolean)
                     .join(' ')}
@@ -640,11 +616,9 @@ export function TreeCanvas({
             <TreeNodeCard
               key={node.id}
               node={node}
-              orientation={orientation}
               isOnActivePath={activeVisualIds.has(node.id)}
               selectedMoveId={selectedMoveId}
               activeMoveIds={activeMoveIds}
-              isTransitioning={isTransitioning}
               onSelectMove={onSelectMove}
               onToggleCollapse={onToggleCollapse}
               onHoverMove={onHoverMove}

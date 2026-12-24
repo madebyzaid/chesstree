@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Chessboard, defaultArrowOptions } from 'react-chessboard';
-import type { BoardOrientation, MoveNode, ThemeMode } from '../types/chess';
+import type { BoardOrientation, MoveNode } from '../types/chess';
 import { formatEval, getPrimaryNag } from '../parser/annotations';
 import { Chess } from 'chess.js';
 import { MoveNotation } from './MoveNotation';
@@ -11,25 +11,17 @@ import { STAUNTY } from './boardTheme';
 interface BoardPanelProps {
   move: MoveNode;
   boardOrientation: BoardOrientation;
-  theme: ThemeMode;
   onPlay: (from: string, to: string, promotion?: string) => boolean;
 }
 
-const BOARD_COLORS = {
-  light: {
-    lightSquare: '#e9ecef',
-    darkSquare: '#868e96',
-    highlight: 'rgba(16, 152, 173, 0.45)',
-  },
-  dark: {
-    lightSquare: '#e9ecef',
-    darkSquare: '#868e96',
-    highlight: 'rgba(16, 152, 173, 0.45)',
-  },
+const PALETTE = {
+  lightSquare: '#e9ecef',
+  darkSquare: '#868e96',
+  highlight: 'rgba(16, 152, 173, 0.45)',
 };
 
-export function BoardPanel({ move, boardOrientation, theme, onPlay }: BoardPanelProps) {
-  const palette = BOARD_COLORS[theme];
+export function BoardPanel({ move, boardOrientation, onPlay }: BoardPanelProps) {
+  const palette = PALETTE;
   const nag = getPrimaryNag(move.nags);
 
   // Click a piece then a square, or drag it.

@@ -55,19 +55,17 @@ describe('Visual grouping and d3-hierarchy layout', () => {
     expect(c6.collapsed).toBe(false);
   });
 
-  it('produces zero overlapping nodes in both horizontal and vertical layouts (default & fully expanded)', () => {
+  it('produces zero overlapping nodes in the layout (default & fully expanded)', () => {
     const defaultCollapsed = getDefaultCollapsedIds(game);
     const defaultTree = buildVisualTree(game, defaultCollapsed);
     const fullTree = buildVisualTree(game, new Set());
 
-    for (const orientation of ['horizontal', 'vertical'] as const) {
-      const lDefault = layoutTree(defaultTree.root, orientation);
-      expect(lDefault.nodes.length).toBe(8); // Start + 1.d4..3.Nc3 + 6 replies
-      assertNoOverlaps(lDefault.nodes);
+    const lDefault = layoutTree(defaultTree.root);
+    expect(lDefault.nodes.length).toBe(8); // Start + 1.d4..3.Nc3 + 6 replies
+    assertNoOverlaps(lDefault.nodes);
 
-      const lFull = layoutTree(fullTree.root, orientation);
-      expect(lFull.nodes.length).toBeGreaterThan(50);
-      assertNoOverlaps(lFull.nodes);
-    }
+    const lFull = layoutTree(fullTree.root);
+    expect(lFull.nodes.length).toBeGreaterThan(50);
+    assertNoOverlaps(lFull.nodes);
   });
 });
