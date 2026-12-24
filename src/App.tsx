@@ -19,6 +19,7 @@ import { HoverPreview } from './components/HoverPreview';
 import { ContextMenu } from './components/ContextMenu';
 import { SettingsDrawer } from './components/SettingsDrawer';
 import { confirmBox, isDesktop, useDesktopFile, warnBox } from './desktop';
+import { useEngine } from './engine/useEngine';
 import { loadSavedPgn, loadSettings, savePgn, saveSettings } from './utils/storage';
 
 function loadInitialGame(): RepertoireGame {
@@ -58,6 +59,8 @@ export function App() {
   const [contextMenu, setContextMenu] = useState<ContextMovePayload | null>(null);
   const [fitTrigger, setFitTrigger] = useState(0);
 
+  const [engineOn, setEngineOn] = useState(false);
+
   // Autosave settings.
   useEffect(() => {
     saveSettings(settings);
@@ -77,6 +80,12 @@ export function App() {
 
   const selectedMove: MoveNode =
     game.nodesById.get(selectedMoveId) ?? game.root;
+
+  const engine = useEngine(engineOn, selectedMove.fen, settings.engine);
+  const toggleEngine = () => {
+    if (!settings.engine.path) setDrawerOpen(true); // choose the file first
+    else setEngineOn((value) => !value);
+  };
 
   // Highlight active path from root to selected move (moves, visual nodes, and edges).
   const { activeMoveIds, activeVisualIds, activeEdgeIds } = useMemo(() => {
@@ -386,6 +395,7 @@ export function App() {
         width={boardWidth}
         onStep={navigate}
         onPlay={handlePlay}
+        engine={isDesktop ? { on: engineOn && !!settings.engine.path, name: settings.engine.name.trim(), count: settings.engine.lines, ...engine, toggle: toggleEngine } : null}
         move={selectedMove}
         boardOrientation={settings.boardOrientation}
       />

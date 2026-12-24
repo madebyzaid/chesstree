@@ -8,6 +8,8 @@ import {
   X,
 } from 'lucide-react';
 import type { AppSettings } from '../types/chess';
+import { isDesktop } from '../desktop';
+import { EngineSettingsSection } from './EngineSettingsSection';
 
 interface SettingsDrawerProps {
   open: boolean;
@@ -183,6 +185,13 @@ export function SettingsDrawer({
             </button>
           </div>
         </div>
+
+        {isDesktop && (
+          <EngineSettingsSection
+            engine={settings.engine}
+            onChange={(engine) => onChangeSettings({ ...settings, engine })}
+          />
+        )}
 
         <div className="drawer__footer">
           <span>

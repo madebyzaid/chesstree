@@ -50,6 +50,18 @@ export interface RepertoireGame {
 
 export type BoardOrientation = 'white' | 'black';
 
+export interface EngineSettings {
+  path: string;
+  name: string;
+  limit: 'infinite' | 'depth' | 'time';
+  depth: number;
+  seconds: number;
+  lines: number;
+  threads: number;
+  hash: number;
+}
+
 export interface AppSettings {
+  engine: EngineSettings;
   boardOrientation: BoardOrientation;
 }
