@@ -48,3 +48,7 @@ npm run tauri build   # make an installer
 ```
 
 `Ctrl+O` opens a `.pgn`, `Ctrl+S` saves, `Ctrl+Shift+S` saves as. An open file stays in step both ways: edits are saved automatically and outside changes are reloaded. Files with several games are not auto-saved. Earlier versions are kept next to the file as `.1.bak` to `.3.bak`.
+
+## Engine
+
+Desktop only. In Settings, choose your [Stockfish](https://stockfishchess.org/download/) executable, then press Start engine under the board. You get an eval bar, the top lines and blue arrows; search limit, lines, threads and hash are in Settings. A move already in your repertoire keeps its green arrow.

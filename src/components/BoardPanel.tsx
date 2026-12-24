@@ -8,6 +8,7 @@ import { Chess } from 'chess.js';
 import { MoveNotation } from './MoveNotation';
 import { GLYPHS } from './enCroissantAssets';
 import { STAUNTY } from './boardTheme';
+import type { EngineLine } from '../engine/uci';
 
 
 export type Step = 'back' | 'up' | 'down' | 'forward';
@@ -20,6 +21,7 @@ const STEPS = [
 ] as const;
 
 interface BoardPanelProps {
+  engine: { on: boolean; lines: EngineLine[]; error: string; toggle: () => void } | null;
   width: number | null;
   onStep: (step: Step) => void;
   move: MoveNode;
@@ -33,7 +35,7 @@ const PALETTE = {
   highlight: 'rgba(16, 152, 173, 0.45)',
 };
 
-export function BoardPanel({ move, width, onStep, boardOrientation, onPlay }: BoardPanelProps) {
+export function BoardPanel({ move, width, onStep, boardOrientation, onPlay, engine }: BoardPanelProps) {
   const palette = PALETTE;
   const nag = getPrimaryNag(move.nags);
 
@@ -57,11 +59,14 @@ export function BoardPanel({ move, width, onStep, boardOrientation, onPlay }: Bo
   };
 
   // One green arrow per next move in the PGN; the main line is the stronger one.
-  const arrows = [...new Map(move.children.map((c, i) => [c.uci.slice(0, 4), {
-    startSquare: c.uci.slice(0, 2),
-    endSquare: c.uci.slice(2, 4),
-    color: i === 0 ? 'rgba(21, 128, 61, 0.95)' : 'rgba(34, 197, 94, 0.6)',
-  }])).values()];
+  // Blue arrows are the engine's choices; a move already in the PGN stays green.
+  const toArrow = (uci: string, color: string) =>
+    [uci.slice(0, 4), { startSquare: uci.slice(0, 2), endSquare: uci.slice(2, 4), color }] as const;
+  const arrows = [...new Map([
+    ...(engine?.lines ?? []).map((l, i) => toArrow(l.move, i === 0 ? 'rgba(37, 99, 235, 0.95)' : 'rgba(96, 165, 250, 0.6)')),
+    ...move.children.map((c, i) => toArrow(c.uci, i === 0 ? 'rgba(21, 128, 61, 0.95)' : 'rgba(34, 197, 94, 0.6)')),
+  ]).values()];
+  const best = engine?.lines[0];
 
   const squareStyles = useMemo(() => {
     if (!move.uci || move.uci.length < 4) return undefined;
@@ -91,6 +96,12 @@ export function BoardPanel({ move, width, onStep, boardOrientation, onPlay }: Bo
       aria-label="Selected position"
       style={width ? ({ '--board-width': `${width}px` } as CSSProperties) : undefined}
     >
+      <div className="board-row">
+      {engine?.on && (
+        <div className={`eval-bar eval-bar--${boardOrientation}`} role="img" aria-label={`Evaluation ${best?.score ?? 'unknown'}`}>
+          <div style={{ height: `${best?.white ?? 50}%` }} />
+        </div>
+      )}
       <div className="board-frame">
         <Chessboard
           options={{
@@ -147,6 +158,7 @@ export function BoardPanel({ move, width, onStep, boardOrientation, onPlay }: Bo
           </svg>
         )}
       </div>
+      </div>
 
       {promoting && (
         <div className="promo-picker">
@@ -166,6 +178,21 @@ export function BoardPanel({ move, width, onStep, boardOrientation, onPlay }: Bo
           </button>
         ))}
       </div>
+
+      {engine && (
+        <div className="engine">
+          <button type="button" className="secondary-btn" onClick={engine.toggle} aria-pressed={engine.on}>
+            {engine.on ? 'Stop engine' : 'Start engine'}
+          </button>
+          {best && <span className="engine__depth">Depth {best.depth}</span>}
+          {engine.error && <p className="drawer__warning">{engine.error}</p>}
+          {engine.lines.map((l) => (
+            <p key={l.rank} className="engine__line" title={l.text}>
+              <span className="eval-pill">{l.score}</span> {l.text}
+            </p>
+          ))}
+        </div>
+      )}
 
       <div className="board-meta">
         <div className="board-meta__row">

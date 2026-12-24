@@ -1,9 +1,14 @@
-import type { AppSettings } from '../types/chess';
+import type { AppSettings, EngineSettings } from '../types/chess';
 
 const PGN_KEY = 'chesstree:pgn:v1';
 const SETTINGS_KEY = 'chesstree:settings:v1';
 
+export const DEFAULT_ENGINE: EngineSettings = {
+  path: '', limit: 'infinite', depth: 30, seconds: 10, lines: 3, threads: 2, hash: 256,
+};
+
 export const DEFAULT_SETTINGS: AppSettings = {
+  engine: DEFAULT_ENGINE,
   boardOrientation: 'white',
 };
 
@@ -29,6 +34,7 @@ export function loadSettings(): AppSettings {
     if (!raw) return DEFAULT_SETTINGS;
     const parsed = JSON.parse(raw) as Partial<AppSettings>;
     return {
+      engine: { ...DEFAULT_ENGINE, ...parsed.engine },
       boardOrientation: parsed.boardOrientation === 'black' ? 'black' : 'white',
     };
   } catch {
