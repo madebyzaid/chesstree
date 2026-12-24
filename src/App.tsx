@@ -13,7 +13,8 @@ import { carryView } from './tree/carryView';
 import { addMove, editTree, type EditKind } from './tree/editTree';
 import { layoutTree } from './tree/layoutTree';
 import { TreeCanvas, type ContextMovePayload, type HoverMovePayload } from './components/TreeCanvas';
-import { BoardPanel } from './components/BoardPanel';
+import { BoardDivider, loadBoardWidth } from './components/BoardDivider';
+import { BoardPanel, type Step } from './components/BoardPanel';
 import { HoverPreview } from './components/HoverPreview';
 import { ContextMenu } from './components/ContextMenu';
 import { SettingsDrawer } from './components/SettingsDrawer';
@@ -31,6 +32,13 @@ function loadInitialGame(): RepertoireGame {
   return parsePgn('');
 }
 
+const ARROW_STEPS: Record<string, Step> = {
+  ArrowLeft: 'back',
+  ArrowRight: 'forward',
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+};
+
 export function App() {
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
   const [initial] = useState(() => {
@@ -45,6 +53,7 @@ export function App() {
   const [future, setFuture] = useState<RepertoireGame[]>([]);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [boardWidth, setBoardWidth] = useState(loadBoardWidth);
   const [hoverMove, setHoverMove] = useState<HoverMovePayload | null>(null);
   const [contextMenu, setContextMenu] = useState<ContextMovePayload | null>(null);
   const [fitTrigger, setFitTrigger] = useState(0);
@@ -289,6 +298,49 @@ export function App() {
     setSettings(next);
   }, []);
 
+  // One step through the tree, shared by the arrow keys and the buttons under the board.
+  const navigate = (step: Step) => {
+    if (step === 'forward') {
+      if (selectedMove.children.length === 0) return;
+      const currVId = visualTree.moveIdToVisualId.get(selectedMove.id);
+      if (currVId && collapsedIds.has(currVId)) {
+        setCollapsedIds((prev) => {
+          const next = new Set(prev);
+          next.delete(currVId);
+          return next;
+        });
+      }
+      setSelectedMoveId(selectedMove.children[0].id);
+      return;
+    }
+
+    if (step === 'back') {
+      if (selectedMove.parentId) setSelectedMoveId(selectedMove.parentId);
+      return;
+    }
+
+    const delta = step === 'down' ? 1 : -1;
+    const tryStepSibling = (node: MoveNode): boolean => {
+      if (!node.parentId) return false;
+      const parent = game.nodesById.get(node.parentId);
+      if (!parent || parent.children.length < 2) return false;
+      const sib = parent.children[parent.children.findIndex((c) => c.id === node.id) + delta];
+      if (!sib) return false;
+      setSelectedMoveId(sib.id);
+      revealMove(sib.id);
+      return true;
+    };
+
+    if (!tryStepSibling(selectedMove)) {
+      // If inside a grouped forced sequence, step from the branch's first move.
+      const vId = visualTree.moveIdToVisualId.get(selectedMove.id);
+      const vNode = vId ? visualTree.visualById.get(vId) : undefined;
+      if (vNode && !vNode.isRoot && vNode.moves[0].id !== selectedMove.id) {
+        tryStepSibling(vNode.moves[0]);
+      }
+    }
+  };
+
   // Keyboard shortcuts: arrow keys walk the tree , F fits to screen.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -313,73 +365,16 @@ export function App() {
         return;
       }
 
-      const forwardKey = 'ArrowRight';
-      const backKey = 'ArrowLeft';
-      const nextSibKey = 'ArrowDown';
-      const prevSibKey = 'ArrowUp';
-
-      if (e.key === forwardKey) {
-        if (selectedMove.children.length === 0) return;
+      const step = ARROW_STEPS[e.key];
+      if (step) {
         e.preventDefault();
-        const nextChild = selectedMove.children[0];
-        const currVId = visualTree.moveIdToVisualId.get(selectedMove.id);
-        if (currVId && collapsedIds.has(currVId)) {
-          setCollapsedIds((prev) => {
-            const next = new Set(prev);
-            next.delete(currVId);
-            return next;
-          });
-        }
-        setSelectedMoveId(nextChild.id);
-        return;
-      }
-
-      if (e.key === backKey) {
-        if (!selectedMove.parentId) return;
-        e.preventDefault();
-        setSelectedMoveId(selectedMove.parentId);
-        return;
-      }
-
-      if (e.key === nextSibKey || e.key === prevSibKey) {
-        const delta = e.key === nextSibKey ? 1 : -1;
-
-        const tryStepSibling = (node: MoveNode): boolean => {
-          if (!node.parentId) return false;
-          const parent = game.nodesById.get(node.parentId);
-          if (!parent || parent.children.length < 2) return false;
-          const idx = parent.children.findIndex((c) => c.id === node.id);
-          const targetIdx = idx + delta;
-          if (targetIdx < 0 || targetIdx >= parent.children.length) return false;
-          e.preventDefault();
-          const sib = parent.children[targetIdx];
-          setSelectedMoveId(sib.id);
-          revealMove(sib.id);
-          return true;
-        };
-
-        if (!tryStepSibling(selectedMove)) {
-          // If inside a grouped forced sequence, step from the branch's first move.
-          const vId = visualTree.moveIdToVisualId.get(selectedMove.id);
-          const vNode = vId ? visualTree.visualById.get(vId) : undefined;
-          if (vNode && !vNode.isRoot && vNode.moves[0].id !== selectedMove.id) {
-            tryStepSibling(vNode.moves[0]);
-          }
-        }
+        navigate(step);
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [
-    selectedMove,
-    game.nodesById,
-    visualTree,
-    collapsedIds,
-    contextMenu,
-    drawerOpen,
-    revealMove,
-  ]);
+  });
 
   const contextMove = contextMenu
     ? game.nodesById.get(contextMenu.moveId) ?? null
@@ -433,7 +428,11 @@ export function App() {
         </div>
       </main>
 
+      <BoardDivider onResize={setBoardWidth} />
+
       <BoardPanel
+        width={boardWidth}
+        onStep={navigate}
         onPlay={handlePlay}
         move={selectedMove}
         boardOrientation={settings.boardOrientation}

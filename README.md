@@ -6,7 +6,7 @@ A chess repertoire viewer that shows your PGN as an expandable tree, with a boar
 
 - Import and export PGN
 - Forced move sequences grouped into one box, with branches you can expand and collapse
-- Tree with pan and zoom
+- Tree with pan and zoom, a resizable board and arrow buttons under it
 - Board view of the selected move and a preview on hover
 - Right-click a move to add an annotation symbol or a note
 

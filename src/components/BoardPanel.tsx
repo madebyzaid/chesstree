@@ -1,3 +1,5 @@
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from 'lucide-react';
+import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { Chessboard, defaultArrowOptions } from 'react-chessboard';
 import type { BoardOrientation, MoveNode } from '../types/chess';
@@ -8,7 +10,18 @@ import { GLYPHS } from './enCroissantAssets';
 import { STAUNTY } from './boardTheme';
 
 
+export type Step = 'back' | 'up' | 'down' | 'forward';
+
+const STEPS = [
+  { step: 'back', Icon: ArrowLeft, label: 'Previous move' },
+  { step: 'up', Icon: ArrowUp, label: 'Variation above' },
+  { step: 'down', Icon: ArrowDown, label: 'Variation below' },
+  { step: 'forward', Icon: ArrowRight, label: 'Next move' },
+] as const;
+
 interface BoardPanelProps {
+  width: number | null;
+  onStep: (step: Step) => void;
   move: MoveNode;
   boardOrientation: BoardOrientation;
   onPlay: (from: string, to: string, promotion?: string) => boolean;
@@ -20,7 +33,7 @@ const PALETTE = {
   highlight: 'rgba(16, 152, 173, 0.45)',
 };
 
-export function BoardPanel({ move, boardOrientation, onPlay }: BoardPanelProps) {
+export function BoardPanel({ move, width, onStep, boardOrientation, onPlay }: BoardPanelProps) {
   const palette = PALETTE;
   const nag = getPrimaryNag(move.nags);
 
@@ -73,7 +86,11 @@ export function BoardPanel({ move, boardOrientation, onPlay }: BoardPanelProps) 
       : `${move.moveNumber}…`;
 
   return (
-    <aside className="board-panel" aria-label="Selected position">
+    <aside
+      className="board-panel"
+      aria-label="Selected position"
+      style={width ? ({ '--board-width': `${width}px` } as CSSProperties) : undefined}
+    >
       <div className="board-frame">
         <Chessboard
           options={{
@@ -141,6 +158,14 @@ export function BoardPanel({ move, boardOrientation, onPlay }: BoardPanelProps) 
           ))}
         </div>
       )}
+
+      <div className="board-steps">
+        {STEPS.map(({ step, Icon, label }) => (
+          <button key={step} type="button" onClick={() => onStep(step)} title={label} aria-label={label}>
+            <Icon size={18} />
+          </button>
+        ))}
+      </div>
 
       <div className="board-meta">
         <div className="board-meta__row">
