@@ -1,11 +1,11 @@
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Pause, Play } from 'lucide-react';
 import type { CSSProperties } from 'react';
-import { useEffect, useMemo, useState } from 'react';
-import { Chessboard, defaultArrowOptions } from 'react-chessboard';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Chessboard } from 'react-chessboard';
 import type { BoardOrientation, MoveNode } from '../types/chess';
-import { formatEval, getPrimaryNag } from '../parser/annotations';
+import { getPrimaryNag } from '../parser/annotations';
 import { Chess } from 'chess.js';
-import { MoveNotation } from './MoveNotation';
+import { BoardArrows } from './BoardArrows';
 import { GLYPHS } from './enCroissantAssets';
 import { STAUNTY } from './boardTheme';
 import type { EngineLine } from '../engine/uci';
@@ -21,7 +21,7 @@ const STEPS = [
 ] as const;
 
 interface BoardPanelProps {
-  engine: { on: boolean; lines: EngineLine[]; error: string; toggle: () => void } | null;
+  engine: { on: boolean; name: string; count: number; lines: EngineLine[]; error: string; toggle: () => void } | null;
   width: number | null;
   onStep: (step: Step) => void;
   move: MoveNode;
@@ -58,15 +58,12 @@ export function BoardPanel({ move, width, onStep, boardOrientation, onPlay, engi
     return onPlay(from, to);
   };
 
-  // One green arrow per next move in the PGN; the main line is the stronger one.
-  // Blue arrows are the engine's choices; a move already in the PGN stays green.
-  const toArrow = (uci: string, color: string) =>
-    [uci.slice(0, 4), { startSquare: uci.slice(0, 2), endSquare: uci.slice(2, 4), color }] as const;
-  const arrows = [...new Map([
-    ...(engine?.lines ?? []).map((l, i) => toArrow(l.move, i === 0 ? 'rgba(37, 99, 235, 0.95)' : 'rgba(96, 165, 250, 0.6)')),
-    ...move.children.map((c, i) => toArrow(c.uci, i === 0 ? 'rgba(21, 128, 61, 0.95)' : 'rgba(34, 197, 94, 0.6)')),
-  ]).values()];
   const best = engine?.lines[0];
+  // Keep the last evaluation while the engine moves to a new position, so the bar does not jump.
+  const last = useRef<EngineLine | undefined>(undefined);
+  if (best) last.current = best;
+  if (!engine?.on) last.current = undefined;
+  const shown = last.current;
 
   const squareStyles = useMemo(() => {
     if (!move.uci || move.uci.length < 4) return undefined;
@@ -84,12 +81,6 @@ export function BoardPanel({ move, width, onStep, boardOrientation, onPlay, engi
   const column = boardOrientation === 'white' ? file : 7 - file;
   const row = boardOrientation === 'white' ? 8 - rank : rank - 1;
 
-  const moveLabel = move.ply === 0
-    ? 'Starting position'
-    : move.color === 'w'
-      ? `${move.moveNumber}.`
-      : `${move.moveNumber}…`;
-
   return (
     <aside
       className="board-panel"
@@ -97,11 +88,9 @@ export function BoardPanel({ move, width, onStep, boardOrientation, onPlay, engi
       style={width ? ({ '--board-width': `${width}px` } as CSSProperties) : undefined}
     >
       <div className="board-row">
-      {engine?.on && (
-        <div className={`eval-bar eval-bar--${boardOrientation}`} role="img" aria-label={`Evaluation ${best?.score ?? 'unknown'}`}>
-          <div style={{ height: `${best?.white ?? 50}%` }} />
+        <div className={`eval-bar eval-bar--${boardOrientation}`} role="img" aria-label={`Evaluation ${shown?.score ?? 'even'}`}>
+          <div style={{ height: `${shown?.white ?? 50}%` }} />
         </div>
-      )}
       <div className="board-frame">
         <Chessboard
           options={{
@@ -109,8 +98,6 @@ export function BoardPanel({ move, width, onStep, boardOrientation, onPlay, engi
             position: move.fen,
             boardOrientation,
             allowDragging: true,
-            arrows,
-            arrowOptions: { ...defaultArrowOptions, arrowWidthDenominator: 10, activeArrowWidthMultiplier: 1, opacity: 1 },
             onPieceDrop: ({ sourceSquare, targetSquare }) =>
               targetSquare ? attempt(sourceSquare, targetSquare) : false,
             onSquareClick: ({ square }) => {
@@ -146,6 +133,7 @@ export function BoardPanel({ move, width, onStep, boardOrientation, onPlay, engi
             },
           }}
         />
+        <BoardArrows lines={engine?.lines ?? []} moves={move.children} orientation={boardOrientation} />
         {nag && move.uci && (
           <svg
             className={`board-nag nag-badge--${nag.className}`}
@@ -181,38 +169,31 @@ export function BoardPanel({ move, width, onStep, boardOrientation, onPlay, engi
 
       {engine && (
         <div className="engine">
-          <button type="button" className="secondary-btn" onClick={engine.toggle} aria-pressed={engine.on}>
-            {engine.on ? 'Stop engine' : 'Start engine'}
-          </button>
-          {best && <span className="engine__depth">Depth {best.depth}</span>}
+          <div className="engine__header">
+            <button type="button" className="engine__toggle" onClick={engine.toggle} title={engine.on ? 'Pause engine' : 'Start engine'} aria-label={engine.on ? 'Pause engine' : 'Start engine'}>
+              {engine.on ? <Pause size={18} /> : <Play size={18} />}
+            </button>
+            <div className="engine__title">
+              <span className="engine__name">{engine.name || 'Unknown Engine'}</span>
+              {shown && <span className="engine__depth">Depth {shown.depth}</span>}
+            </div>
+            {shown && <span className="engine__eval">{shown.score}</span>}
+          </div>
           {engine.error && <p className="drawer__warning">{engine.error}</p>}
-          {engine.lines.map((l) => (
-            <p key={l.rank} className="engine__line" title={l.text}>
-              <span className="eval-pill">{l.score}</span> {l.text}
-            </p>
-          ))}
+          {/* Room for every line is kept, so nothing below moves as they arrive. */}
+          <div style={{ minHeight: engine.count * 26 }}>
+            {engine.lines.map((l) => (
+              <p key={l.rank} className="engine__line" title={l.text}>
+                <span className="eval-pill">{l.score}</span> {l.text}
+              </p>
+            ))}
+          </div>
         </div>
       )}
 
       <div className="board-meta">
-        <div className="board-meta__row">
-          <div className="board-meta__move">
-            {move.ply === 0 ? (
-              <span className="board-meta__start">{moveLabel}</span>
-            ) : (
-              <>
-                <span className="move-num">{moveLabel}</span>
-                <MoveNotation san={move.san} size={15} />
-              </>
-            )}
-          </div>
-          {move.eval && (
-            <span className="eval-pill">{formatEval(move.eval)}</span>
-          )}
-        </div>
-
         {move.before && <p className="board-meta__note">{move.before}</p>}
-        {move.note && <p className="board-meta__note">{move.note}</p>}
+        {move.note && !/^pending$/i.test(move.note.trim()) && <p className="board-meta__note">{move.note}</p>}
       </div>
     </aside>
   );

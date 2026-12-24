@@ -4,7 +4,7 @@ const PGN_KEY = 'chesstree:pgn:v1';
 const SETTINGS_KEY = 'chesstree:settings:v1';
 
 export const DEFAULT_ENGINE: EngineSettings = {
-  path: '', limit: 'infinite', depth: 30, seconds: 10, lines: 3, threads: 2, hash: 256,
+  path: '', name: '', limit: 'infinite', depth: 30, seconds: 10, lines: 3, threads: 2, hash: 256,
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {

@@ -52,6 +52,7 @@ export type BoardOrientation = 'white' | 'black';
 
 export interface EngineSettings {
   path: string;
+  name: string;
   limit: 'infinite' | 'depth' | 'time';
   depth: number;
   seconds: number;

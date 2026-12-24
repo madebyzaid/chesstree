@@ -395,7 +395,7 @@ export function App() {
         width={boardWidth}
         onStep={navigate}
         onPlay={handlePlay}
-        engine={isDesktop ? { on: engineOn && !!settings.engine.path, ...engine, toggle: toggleEngine } : null}
+        engine={isDesktop ? { on: engineOn && !!settings.engine.path, name: settings.engine.name.trim(), count: settings.engine.lines, ...engine, toggle: toggleEngine } : null}
         move={selectedMove}
         boardOrientation={settings.boardOrientation}
       />

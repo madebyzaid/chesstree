@@ -27,6 +27,12 @@ export function EngineSettingsSection({ engine, onChange }: Props) {
       <button type="button" className="secondary-btn" onClick={choose}>Choose Stockfish file</button>
       {engine.path && <span className="engine-path">{engine.path}</span>}
       <label className="engine-field">
+        Name
+        <input type="text" placeholder="Unknown Engine" defaultValue={engine.name} key={engine.name}
+          onBlur={(e) => set({ name: e.target.value.trim() })}
+          onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+      </label>
+      <label className="engine-field">
         Search limit
         <select value={engine.limit} onChange={(e) => set({ limit: e.target.value as EngineSettings['limit'] })}>
           <option value="infinite">None</option>
