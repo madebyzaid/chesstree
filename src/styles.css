@@ -913,3 +913,6 @@ input {
 .tree-tools .settings-trigger + .settings-trigger + .settings-trigger { left: 154px; }
 .promo-picker { display: flex; align-items: center; gap: 8px; padding: 8px 0; font-size: 13px; }
 .promo-picker button { padding: 6px 12px; border-radius: 6px; border: 1px solid var(--accent-ring); background: var(--accent-soft); color: var(--accent); cursor: pointer; }
+
+.file-bar { position: fixed; left: 16px; bottom: 16px; z-index: 30; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--border-subtle); background: var(--bg-surface); color: var(--text-secondary); font-size: 13px; }
+.file-bar button { display: flex; border: none; background: transparent; color: inherit; cursor: pointer; }

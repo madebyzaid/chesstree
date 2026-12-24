@@ -38,3 +38,14 @@ npm run dev
 | Arrow keys | Move through the tree |
 | `F` or `0` | Fit the tree to the screen |
 | `Esc` | Close the menu or settings |
+
+## Desktop app
+
+Built with [Tauri](https://tauri.app). Needs Rust and the [Tauri system requirements](https://tauri.app/start/prerequisites/).
+
+```bash
+npm run tauri dev     # run
+npm run tauri build   # make an installer
+```
+
+`Ctrl+O` opens a `.pgn`, `Ctrl+S` saves, `Ctrl+Shift+S` saves as. The last three versions are kept next to the file as `.1.bak` to `.3.bak`.

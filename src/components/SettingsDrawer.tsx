@@ -18,7 +18,7 @@ interface SettingsDrawerProps {
   parseWarnings: string[];
   onClose: () => void;
   onChangeSettings: (next: AppSettings) => void;
-  onImportPgn: (pgn: string) => boolean;
+  onImportPgn: (pgn: string) => Promise<boolean>;
   onExportPgn: () => string;
 }
 
@@ -35,10 +35,10 @@ export function SettingsDrawer({
   const [pgnInput, setPgnInput] = useState('');
   const [copied, setCopied] = useState(false);
 
-  const handleLoadPaste = () => {
+  const handleLoadPaste = async () => {
     const trimmed = pgnInput.trim();
     if (!trimmed) return;
-    if (!onImportPgn(trimmed)) return;
+    if (!(await onImportPgn(trimmed))) return;
     setPgnInput('');
     onClose();
   };
@@ -47,9 +47,9 @@ export function SettingsDrawer({
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       if (typeof reader.result === 'string' && reader.result.trim()) {
-        if (onImportPgn(reader.result)) onClose();
+        if (await onImportPgn(reader.result)) onClose();
       }
     };
     reader.readAsText(file);

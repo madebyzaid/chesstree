@@ -198,7 +198,7 @@ function normalizeCastling(san: string): string {
 }
 
 // A header line that follows movetext (outside a {comment}) starts a new game.
-function splitGames(pgn: string): string[] {
+export function splitGames(pgn: string): string[] {
   const games: string[] = [];
   let lines: string[] = [];
   let hasMoves = false;

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronsDownUp, ChevronsUpDown, Redo2, Settings, Undo2 } from 'lucide-react';
+import { ChevronsDownUp, ChevronsUpDown, FolderOpen, Redo2, Save, Settings, Undo2 } from 'lucide-react';
 import { parsePgn } from './parser/pgnParser';
 import { serializePgn } from './parser/pgnSerializer';
 import { mergeCommentWithNote, parseComment, setPrimaryNag } from './parser/annotations';
@@ -16,6 +16,7 @@ import { BoardPanel } from './components/BoardPanel';
 import { HoverPreview } from './components/HoverPreview';
 import { ContextMenu } from './components/ContextMenu';
 import { SettingsDrawer } from './components/SettingsDrawer';
+import { confirmBox, isDesktop, useDesktopFile, warnBox } from './desktop';
 import { loadSavedPgn, loadSettings, savePgn, saveSettings } from './utils/storage';
 
 function loadInitialGame(): RepertoireGame {
@@ -135,13 +136,10 @@ export function App() {
     });
   }, []);
 
-  const handleImportPgn = useCallback((pgn: string) => {
+  const loadPgn = useCallback(async (pgn: string) => {
     const parsed = parsePgn(pgn);
     if (parsed.totalMoves === 0 && !parsed.root.comment) {
-      window.alert('No moves found in that PGN. Your repertoire is unchanged.');
-      return false;
-    }
-    if (game.totalMoves > 0 && !window.confirm('Replace your current repertoire?')) {
+      await warnBox('No moves found in that PGN. Your repertoire is unchanged.');
       return false;
     }
     setGame(parsed);
@@ -155,7 +153,18 @@ export function App() {
     savePgn(serializePgn(parsed));
     window.setTimeout(() => setFitTrigger((t) => t + 1), 30);
     return true;
-  }, [game]);
+  }, []);
+
+  const file = useDesktopFile(game, revision, loadPgn);
+
+  const handleImportPgn = useCallback(async (pgn: string) => {
+    if (game.totalMoves > 0 && !(await confirmBox('Replace your current repertoire?'))) {
+      return false;
+    }
+    if (!(await loadPgn(pgn))) return false;
+    file.detach(); // pasted text must not overwrite the open file
+    return true;
+  }, [game, loadPgn, file.detach]);
 
   const handleExportPgn = useCallback(() => {
     return serializePgn(game);
@@ -401,6 +410,13 @@ export function App() {
         >
           <Settings size={18} strokeWidth={1.9} />
         </button>
+        {isDesktop && (
+          <div className="file-bar">
+            <button type="button" onClick={file.open} title="Open (Ctrl+O)"><FolderOpen size={16} /></button>
+            <button type="button" onClick={() => file.save()} title="Save (Ctrl+S, Ctrl+Shift+S: save as)"><Save size={16} /></button>
+            <span>{file.name}{file.dirty && ' •'}</span>
+          </div>
+        )}
         <div className="tree-tools">
           <button type="button" className="settings-trigger" onClick={toggleAll}
             title={anyCollapsed ? 'Expand all variations' : 'Collapse all variations'}>
