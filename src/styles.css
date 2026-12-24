@@ -806,7 +806,12 @@ input {
 }
 
 /* Respect Reduced Motion */
-@media (prefers-reduced-motion: reduce) {}
+@media (prefers-reduced-motion: reduce) {
+  .settings-drawer,
+  .drawer-backdrop {
+    transition: none !important;
+  }
+}
 
 /* Responsive fallback for narrower windows */
 @media (max-width: 780px) {
