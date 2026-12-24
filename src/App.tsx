@@ -382,6 +382,16 @@ export function App() {
 
   return (
     <div className="app-shell">
+      <BoardPanel
+        width={boardWidth}
+        onStep={navigate}
+        onPlay={handlePlay}
+        move={selectedMove}
+        boardOrientation={settings.boardOrientation}
+      />
+
+      <BoardDivider onResize={setBoardWidth} />
+
       <main className="canvas-stage">
         <TreeCanvas
           layoutResult={layoutResult}
@@ -427,16 +437,6 @@ export function App() {
           </button>
         </div>
       </main>
-
-      <BoardDivider onResize={setBoardWidth} />
-
-      <BoardPanel
-        width={boardWidth}
-        onStep={navigate}
-        onPlay={handlePlay}
-        move={selectedMove}
-        boardOrientation={settings.boardOrientation}
-      />
 
       <HoverPreview
         hover={contextMenu ? null : hoverMove}

@@ -16,7 +16,7 @@ export function BoardDivider({ onResize }: { onResize: (width: number) => void }
     if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
     // Stop where the CSS limits do, so dragging back responds at once.
     const max = Math.min(window.innerWidth - 360, window.innerHeight - 140);
-    const width = Math.round(Math.max(260, Math.min(max, window.innerWidth - e.clientX)));
+    const width = Math.round(Math.max(260, Math.min(max, e.clientX)));
     onResize(width);
     try {
       window.localStorage.setItem(WIDTH_KEY, String(width));
