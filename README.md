@@ -47,4 +47,4 @@ npm run tauri dev     # run
 npm run tauri build   # make an installer
 ```
 
-`Ctrl+O` opens a `.pgn`, `Ctrl+S` saves, `Ctrl+Shift+S` saves as. The last three versions are kept next to the file as `.1.bak` to `.3.bak`.
+`Ctrl+O` opens a `.pgn`, `Ctrl+S` saves, `Ctrl+Shift+S` saves as. An open file stays in step both ways: edits are saved automatically and outside changes are reloaded. Files with several games are not auto-saved. Earlier versions are kept next to the file as `.1.bak` to `.3.bak`.

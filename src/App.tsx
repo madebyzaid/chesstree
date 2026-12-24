@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronsDownUp, ChevronsUpDown, FolderOpen, Redo2, Save, Settings, Undo2 } from 'lucide-react';
 import { parsePgn } from './parser/pgnParser';
 import { serializePgn } from './parser/pgnSerializer';
@@ -9,6 +9,7 @@ import {
   getAncestorVisualIds,
   getDefaultCollapsedIds,
 } from './tree/buildVisualTree';
+import { carryView } from './tree/carryView';
 import { addMove, editTree, type EditKind } from './tree/editTree';
 import { layoutTree } from './tree/layoutTree';
 import { TreeCanvas, type ContextMovePayload, type HoverMovePayload } from './components/TreeCanvas';
@@ -131,7 +132,10 @@ export function App() {
     });
   }, []);
 
-  const loadPgn = useCallback(async (pgn: string) => {
+  const viewRef = useRef({ game, selectedMoveId, collapsedIds });
+  viewRef.current = { game, selectedMoveId, collapsedIds };
+
+  const loadPgn = useCallback(async (pgn: string, keepView = false) => {
     const parsed = parsePgn(pgn);
     if (parsed.totalMoves === 0 && !parsed.root.comment) {
       await warnBox('No moves found in that PGN. Your repertoire is unchanged.');
@@ -140,13 +144,17 @@ export function App() {
     setGame(parsed);
     setHistory([]);
     setFuture([]);
-    setCollapsedIds(getDefaultCollapsedIds(parsed));
-    setSelectedMoveId(parsed.root.id);
+    const old = viewRef.current;
+    const view = keepView
+      ? carryView(old.game, parsed, old.selectedMoveId, old.collapsedIds)
+      : { selectedId: parsed.root.id, collapsed: getDefaultCollapsedIds(parsed) };
+    setCollapsedIds(view.collapsed);
+    setSelectedMoveId(view.selectedId);
     setHoverMove(null);
     setContextMenu(null);
     setRevision((r) => r + 1);
     savePgn(serializePgn(parsed));
-    window.setTimeout(() => setFitTrigger((t) => t + 1), 30);
+    if (!keepView) window.setTimeout(() => setFitTrigger((t) => t + 1), 30);
     return true;
   }, []);
 

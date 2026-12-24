@@ -42,11 +42,15 @@ function loadOpenFile(): OpenFile {
 export function useDesktopFile(
   game: RepertoireGame,
   revision: number,
-  loadPgn: (pgn: string) => Promise<boolean>,
+  loadPgn: (pgn: string, keepView?: boolean) => Promise<boolean>,
 ) {
   const [file, setFile] = useState<OpenFile>(() => (isDesktop ? loadOpenFile() : blank()));
   const [dirty, setDirty] = useState(false);
   const busy = useRef(false);
+  const seen = useRef('');
+  // The disk text we last wrote, so one backup is kept per outside version, not per edit.
+  const ours = useRef<string | null>(null);
+  const failed = useRef(false);
   const name = file.path?.split(/[\\/]/).pop() ?? 'Untitled';
 
   const remember = useCallback((next: OpenFile) => {
@@ -99,9 +103,56 @@ export function useDesktopFile(
       if (!path) return;
     }
     const text = serializePgn(game);
-    await invoke('save_pgn', { path, content: text });
+    await invoke('save_pgn', { path, content: text, backup: true });
+    ours.current = text;
+    failed.current = false;
     remember({ path, disk: text, clean: text });
   }), [run, file, game, remember]);
+
+  // Keeps the open file and the tree in step, in both directions.
+  const sync = async () => {
+    const { path, disk } = file;
+    if (!path || busy.current) return;
+    busy.current = true;
+    try {
+      const current = await invoke<string>('read_pgn', { path }).catch(() => null);
+      if (current === null) return; // moved or locked: try again later
+      const changed = current !== disk;
+      if (changed) {
+        // Wait for the same text twice, so a half-written file is not loaded.
+        if (current !== seen.current) {
+          seen.current = current;
+          return;
+        }
+        const parsed = parsePgn(current);
+        if (parsed.totalMoves === 0 && !parsed.root.comment) return;
+        const unsaved = serializePgn(game) !== file.clean;
+        if (!unsaved || await confirmBox('The file changed outside ChessTree. Load it and drop your unsaved edits?')) {
+          if (await loadPgn(current, true)) remember({ path, disk: current, clean: serializePgn(parsed) });
+          return;
+        }
+      }
+      const text = serializePgn(game);
+      // Files with several games are only saved by hand, after a warning.
+      if (failed.current || text === file.clean || splitGames(current).length > 1) return;
+      await invoke('save_pgn', { path, content: text, backup: current !== ours.current });
+      ours.current = text;
+      remember({ path, disk: text, clean: text });
+    } catch (error) {
+      failed.current = true;
+      await warnBox(`Auto-save stopped. ${error}`);
+    } finally {
+      busy.current = false;
+    }
+  };
+  const syncRef = useRef(sync);
+  syncRef.current = sync;
+
+  useEffect(() => {
+    if (!isDesktop) return;
+    const timer = window.setInterval(() => void syncRef.current(), 700);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (!isDesktop) return;

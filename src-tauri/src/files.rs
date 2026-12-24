@@ -25,14 +25,14 @@ pub fn read_pgn(path: PathBuf) -> Result<String, String> {
 }
 
 #[tauri::command]
-pub fn save_pgn(path: PathBuf, content: String) -> Result<(), String> {
+pub fn save_pgn(path: PathBuf, content: String, backup: bool) -> Result<(), String> {
     check(&path)?;
-    write(&path, &content).map_err(|e| format!("Could not save the file: {e}"))
+    write(&path, &content, backup).map_err(|e| format!("Could not save the file: {e}"))
 }
 
 /// Keeps the last few versions, then replaces the file in one step.
-fn write(path: &Path, content: &str) -> std::io::Result<()> {
-    if path.exists() && fs::read(path)? != content.as_bytes() {
+fn write(path: &Path, content: &str, backup: bool) -> std::io::Result<()> {
+    if backup && path.exists() && fs::read(path)? != content.as_bytes() {
         for n in (1..BACKUPS).rev() {
             let from = with_suffix(path, &format!(".{n}.bak"));
             if from.exists() {
@@ -59,14 +59,15 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("a.pgn");
         for text in ["1", "2", "3", "4", "5", "5"] {
-            save_pgn(path.clone(), text.into()).unwrap();
+            save_pgn(path.clone(), text.into(), true).unwrap();
         }
+        save_pgn(path.clone(), "5".into(), false).unwrap();
         assert_eq!(read_pgn(path.clone()).unwrap(), "5");
         for (n, text) in [(1, "4"), (2, "3"), (3, "2")] {
             assert_eq!(fs::read_to_string(with_suffix(&path, &format!(".{n}.bak"))).unwrap(), text);
         }
         assert!(!with_suffix(&path, ".4.bak").exists());
-        assert!(save_pgn(dir.join("a.txt"), "x".into()).is_err());
+        assert!(save_pgn(dir.join("a.txt"), "x".into(), true).is_err());
         fs::remove_dir_all(&dir).unwrap();
     }
 }
